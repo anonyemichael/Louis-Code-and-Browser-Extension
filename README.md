@@ -196,4 +196,4 @@ This project is open-source and available under the MIT License.
 *Founder of StayHub Ghana*  
 
 - **GitHub:** [https://github.com/anonyemichael](https://github.com/anonyemichael)
-- **LinkedIn:** [Insert LinkedIn URL here]
+- **LinkedIn:** [Anonye Michael](https://www.linkedin.com/in/anonye-michael-39112437b)
