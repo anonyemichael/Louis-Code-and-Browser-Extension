@@ -89,37 +89,66 @@ Louis is equipped with **23 autonomous tools** that it can invoke dynamically ba
 
 ## Installation
 
-### 1. Set Up the CLI Agent
+### Quick setup
 
-**Windows (PowerShell):**
+Install Git and Python 3.10+ first. On Windows, ensure Python is on PATH. On Debian/Kali, install the Python venv package if needed (`sudo apt install python3-venv`).
+
+**Windows PowerShell**
+
 ```powershell
 git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git
 cd Louis-Code-and-Browser-Extension
-cp .env.template .env
-# Edit .env and add your API keys (Ollama, OpenRouter, Tavily, etc.)
 .\setup_windows.ps1
-louis --install-deps
+. $PROFILE
+louis
 ```
 
-**Kali Linux / Debian (Bash):**
+If PowerShell blocks the script, review it first and use your organization's approved execution policy. The installer registers a per-user PowerShell function; keep the cloned folder in place.
+
+**Linux / Kali / Debian**
+
 ```bash
 git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git
 cd Louis-Code-and-Browser-Extension
-cp .env.template .env
-# Edit .env and add your API keys
-chmod +x setup_kali.sh
-./setup_kali.sh
-source ~/.bashrc
-louis --install-deps
+bash setup_kali.sh
+export PATH="$HOME/.local/bin:$PATH"
+louis
 ```
 
-### 2. Install the Chrome Extension
+Add the PATH export to your shell profile if needed. The Linux command points to the cloned folder, so keep it in place.
 
-1. Open Chrome or any Chromium-based browser.
-2. Navigate to `chrome://extensions`.
-3. Toggle **Developer Mode** on in the top-right corner.
-4. Click **Load unpacked** and select the `louis-chrome-extension` folder.
-5. Pin the Louis extension to your browser toolbar.
+The installer creates a local virtual environment, installs the core dependencies, and prompts for keys with hidden input. Press Enter to skip optional keys or retain an existing value. At least one provider key is needed for cloud inference.
+
+- **Ollama Cloud:** primary provider.
+- **OpenRouter:** optional fallback provider; free model availability and limits vary.
+- **Tavily:** optional web search provider.
+- **Google API key and CSE ID:** optional Custom Search provider; supply both.
+
+Keys are stored in the local `.env` file, not encrypted. Do not commit or share it. On Unix the installer creates it with owner-only permissions. Existing custom model settings are preserved; known old defaults are migrated. Environment variables already set in your shell can override file values.
+
+### Default models
+
+| Role | Ollama Cloud model |
+| --- | --- |
+| Coding | `qwen3-coder:480b-cloud` |
+| Planning | `deepseek-v4.1-flash:1214-cloud` |
+| General | `deepseek-v4.1-flash:1214-cloud` |
+| Vision | `deepseek-v4.1-flash:1214-cloud` |
+
+These are hosted models, not local downloads. Cloud access and pricing depend on your provider plan. Override the role variables in `.env` or use `/model` to select a model. See [Ollama model library](https://ollama.com/library) for availability.
+
+### Browser extension
+
+1. Open `chrome://extensions` in a Chromium-based browser.
+2. Enable Developer mode and choose **Load unpacked**.
+3. Select the `louis-chrome-extension` directory.
+4. Start Louis and use `/browser` to start the local bridge.
+
+The browser bridge is intended for trusted local use. Review permissions and avoid exposing its port to untrusted networks.
+
+### Updating
+
+Pull changes in the cloned directory and rerun the platform setup script. Existing keys are retained when you press Enter. Back up local configuration first. Do not commit `.env`, `.venv`, or session data.
 
 ## Usage & Commands
 
@@ -179,7 +208,7 @@ Contributions are always welcome! If you'd like to improve Louis:
 1. Fork the repository.
 2. Create a new feature branch (`git checkout -b feature/amazing-feature`).
 3. Commit your changes (`git commit -m 'Add amazing feature'`).
-4. Push to the branch (`git origin feature/amazing-feature`).
+4. Push to the branch (`git push origin feature/amazing-feature`).
 5. Open a Pull Request.
 
 Please ensure your code follows the existing style and all new features are documented.
