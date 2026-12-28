@@ -152,20 +152,22 @@ def configure():
         if value:
             values[key] = value
 
+    free_first = bool(values.get("OPENROUTER_API_KEYS") or values.get("OPENROUTER_API_KEY"))
+    auto_model = "openrouter/free" if free_first else "qwen3-coder:480b-cloud"
     defaults = {
         "OLLAMA_MODEL": "qwen3-coder:480b-cloud",
-        "CODER_MODEL": "qwen3-coder:480b-cloud",
-        "PLANNER_MODEL": "deepseek-v4.1-flash:1214-cloud",
-        "GENERAL_MODEL": "deepseek-v4.1-flash:1214-cloud",
-        "VISION_MODEL": "deepseek-v4.1-flash:1214-cloud",
+        "CODER_MODEL": auto_model,
+        "PLANNER_MODEL": auto_model,
+        "GENERAL_MODEL": auto_model,
+        "VISION_MODEL": auto_model,
         "LOUIS_WS_PORT": "7865",
     }
     old_defaults = {
         "OLLAMA_MODEL": {"qwen3-coder:480b"},
-        "CODER_MODEL": {"qwen3-coder:480b"},
-        "PLANNER_MODEL": {"nemotron-3-super"},
-        "GENERAL_MODEL": {"gemma4:31b"},
-        "VISION_MODEL": {"meta-llama/llama-3.2-11b-vision-instruct:free"},
+        "CODER_MODEL": {"qwen3-coder:480b", "qwen3-coder:480b-cloud"},
+        "PLANNER_MODEL": {"nemotron-3-super", "deepseek-v4.1-flash:1214-cloud"},
+        "GENERAL_MODEL": {"gemma4:31b", "deepseek-v4.1-flash:1214-cloud"},
+        "VISION_MODEL": {"meta-llama/llama-3.2-11b-vision-instruct:free", "deepseek-v4.1-flash:1214-cloud"},
     }
     for key, value in defaults.items():
         if key not in values or values[key] in old_defaults.get(key, set()):
