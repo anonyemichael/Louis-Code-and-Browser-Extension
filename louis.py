@@ -74,7 +74,7 @@ _load_dotenv()
 # ── Configuration defaults ────────────────────────────────────────────────────
 OPTIONAL_BROWSER_PACKAGES = ("browser_use", "playwright", "langchain_openai")
 PIP_PACKAGES              = ("browser-use", "playwright", "langchain-openai")
-DEFAULT_MODEL             = "qwen3-coder:480b"
+DEFAULT_MODEL             = "qwen3-coder:480b-cloud"
 DEFAULT_BASE_URL          = "https://ollama.com"
 SESSIONS_DIR              = Path(".louis_sessions")
 MAX_TITLE_LEN             = 60
@@ -134,7 +134,7 @@ OPENROUTER_MODEL_CATALOG = [
 # Curated Ollama cloud models (from https://ollama.com/api/tags)
 OLLAMA_MODEL_CATALOG = [
     ("qwen3-coder:30b",         "Qwen3 Coder 30B",       "Best for coding (may be unavailable)"),
-    ("qwen3-coder:480b",        "Qwen3 Coder 480B",      "Largest coding model"),
+    ("qwen3-coder:480b-cloud",        "Qwen3 Coder 480B",      "Largest coding model"),
     ("qwen3-coder-next",        "Qwen3 Coder Next",      "Latest coding model"),
     ("devstral-small-2:24b",    "Devstral Small 24B",    "Mistral, fast coding"),
     ("devstral-2:123b",         "Devstral 2 123B",       "Mistral, strong coding"),
@@ -148,10 +148,10 @@ OLLAMA_MODEL_CATALOG = [
 ]
 # ── Multi-agent model routing ─────────────────────────────────────────────────
 AGENT_MODELS = {
-    "coder":   os.environ.get("CODER_MODEL",   "qwen3-coder:480b"),
-    "planner": os.environ.get("PLANNER_MODEL",  "nemotron-3-super"),
-    "general": os.environ.get("GENERAL_MODEL",  "gemma4:31b"),
-    "vision":  os.environ.get("VISION_MODEL",   "meta-llama/llama-3.2-11b-vision-instruct:free"),
+    "coder":   os.environ.get("CODER_MODEL",   "qwen3-coder:480b-cloud"),
+    "planner": os.environ.get("PLANNER_MODEL",  "deepseek-v4.1-flash:1214-cloud"),
+    "general": os.environ.get("GENERAL_MODEL",  "deepseek-v4.1-flash:1214-cloud"),
+    "vision":  os.environ.get("VISION_MODEL",   "deepseek-v4.1-flash:1214-cloud"),
 }
 
 AGENT_ROLES = {
