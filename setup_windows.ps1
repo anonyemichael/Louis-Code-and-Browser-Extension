@@ -63,8 +63,8 @@ try {
     Show-Stage 5 "Checking installed components"
     $venvPython = Join-Path $appRoot ".venv\Scripts\python.exe"
     if (-not (Test-Path $venvPython)) { throw "The virtual-environment Python executable was not created." }
-    & $venvPython -c "import rich, websockets"
-    if ($LASTEXITCODE -ne 0) { throw "Dependency verification failed. Rerun the installer after checking your internet connection." }
+    & $venvPython -c "import rich, websockets, prompt_toolkit"
+    if ($LASTEXITCODE -ne 0) { throw "Dependency verification failed (Rich, WebSockets, or paste-enabled prompt input). Rerun the installer after checking your internet connection." }
     Show-Stage 6 "Registering the louis command"
     $launcher = Join-Path $binRoot "louis.cmd"
     $launcherContent = "@echo off" + [Environment]::NewLine + '"' + $venvPython + '" "' + (Join-Path $appRoot "louis.py") + '" %*' + [Environment]::NewLine
