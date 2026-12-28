@@ -194,8 +194,8 @@ def main():
         import shlex
         wrapper = bindir / "louis"
         wrapper.write_text(
-            "#!/usr/bin/env bash\\nexec " + shlex.quote(str(PY)) + " "
-            + shlex.quote(str(ROOT / "louis.py")) + ' "$@"\\n',
+            "#!/usr/bin/env bash\nexec " + shlex.quote(str(PY)) + " "
+            + shlex.quote(str(ROOT / "louis.py")) + ' "$@"\n',
             encoding="utf-8",
         )
         wrapper.chmod(0o755)
