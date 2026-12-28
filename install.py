@@ -19,8 +19,19 @@ def run(*args):
     subprocess.run([str(a) for a in args], check=True)
 
 
+def clean_api_key(key):
+    """Normalize pasted credentials without displaying them."""
+    key = key.strip().strip("'\\\"")
+    if key.lower().startswith("bearer "):
+        key = key[7:].strip()
+    return key
+
+
 def test_api_key(provider, key):
     """Fast auth-only check. Never print or return the secret."""
+    key = clean_api_key(key)
+    if not key:
+        return False, "Empty key"
     if provider == "Ollama Cloud":
         url = "https://ollama.com/api/tags"
     else:
@@ -115,7 +126,8 @@ def configure():
             results.add_row(provider, "[yellow]Skipped — can add later[/yellow]")
             continue
 
-        keys = [item.strip() for item in candidate.split(",") if item.strip()]
+        keys = [clean_api_key(item) for item in candidate.split(",")]
+        keys = [item for item in keys if item]
         valid = []
         statuses = []
         for index, key in enumerate(keys, start=1):
