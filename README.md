@@ -65,32 +65,23 @@ The Windows setup script can install Python 3.12 through `winget` if a suitable 
 
 ### Windows
 
-Open **PowerShell** in any folder (even `C:\Windows\System32`) and paste this entire block. It always clones into your Windows user folder, never into the current protected/system directory:
+**One-command installation — no Git, folder navigation, or administrator access required.**
+
+Open PowerShell (it is fine if it starts in `C:\Windows\System32`) and paste this single line:
 
 ```powershell
-$ErrorActionPreference = "Stop"
-$repo = Join-Path $HOME "Louis-Code-and-Browser-Extension"
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "Git is missing. Install Git for Windows, reopen PowerShell, and paste this block again." }
-if (-not (Test-Path (Join-Path $repo ".git"))) {
-    if (Test-Path $repo) { throw "The folder $repo already exists but is not a Git repository. Rename or remove that folder, then rerun this block." }
-    git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git $repo
-    if ($LASTEXITCODE -ne 0) { throw "Git clone failed. Fix the Git/network error and rerun this block." }
-}
-Set-Location $repo
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-& .\setup_windows.ps1
-if ($LASTEXITCODE -ne 0) { throw "Louis setup failed. Read the error above; your project files are in $repo." }
+irm https://raw.githubusercontent.com/anonyemichael/Louis-Code-and-Browser-Extension/main/setup_windows.ps1 | iex
 ```
 
-The execution-policy change applies only to this PowerShell window. It does not change your permanent Windows security policy. After setup completes, close and reopen PowerShell, then start Louis:
+The installer automatically downloads Louis, installs Python if needed, installs dependencies, asks for API keys, and places the application in:
 
-```powershell
-louis
+```text
+%LOCALAPPDATA%\Louis
 ```
 
-The setup script installs the Python environment and registers a `louis` function in your PowerShell profile. The project is stored at `$HOME\Louis-Code-and-Browser-Extension`; do not move or delete that folder while using the command.
+It also creates a `louis` launcher and adds its folder to your **Windows user PATH**, so `louis` works from any directory in PowerShell or Command Prompt. No permanent execution-policy change is made. Open a new terminal after installation so other applications receive the updated PATH.
 
-If PowerShell reports that script execution is blocked, inspect the script and follow your device administrator's approved execution policy. Do not blindly bypass organizational security settings.
+To update Louis later, paste the same one-line command again. Your existing `.env` configuration and virtual environment are retained.
 
 ### Kali Linux / Debian
 
@@ -116,15 +107,7 @@ The installer adds `~/.local/bin` to `~/.bashrc` automatically; opening a new te
 
 ### What the installer does
 
-The setup process:
-
-1. Clones the project into your home folder (using the copy-and-paste setup block above).
-2. Checks for a supported Python version and installs it where the platform setup supports that.
-3. Creates a project-local `.venv` virtual environment.
-4. Installs the core Python dependencies (`rich` and `websockets`).
-5. Prompts for provider and optional search API keys using hidden input.
-6. Writes configuration to a local `.env` file.
-7. Registers the `louis` command for your user.
+The Windows installer downloads the latest source directly (Git is not required), installs into `%LOCALAPPDATA%\\Louis`, creates an isolated `.venv`, installs the core Python dependencies, prompts for provider keys, and registers a launcher in the Windows user PATH. The Kali/Debian installer uses the cloned project directory and creates a user-level launcher.
 
 The browser extension is **not silently installed**. You must load it yourself in your browser; see [Browser extension setup](#browser-extension-setup).
 
@@ -239,15 +222,17 @@ The installer keeps existing API key values when you press Enter at the prompts.
 
 ### Uninstall
 
-1. Remove the Louis function block from your PowerShell profile on Windows, or delete the `~/.local/bin/louis` launcher on Linux.
-2. Delete the cloned `Louis-Code-and-Browser-Extension` folder when you no longer need it. This also removes its local virtual environment and local `.env` configuration.
-3. Remove the unpacked Louis extension from your browser's extensions page.
+**Windows:** Remove `%LOCALAPPDATA%\\Louis` and remove its `bin` entry from your Windows user PATH.
+
+**Linux:** Delete the `~/.local/bin/louis` launcher and the cloned project folder.
+
+Remove the unpacked Louis extension from your browser's extensions page. Back up `.env` first if you want to keep your API settings.
 
 Keep a secure copy of any configuration you want to retain before deleting the project folder.
 
 ## Troubleshooting
 
-- **`louis` is not recognized (Windows):** Close and reopen PowerShell after setup. Confirm the project folder still exists and that the Louis block is present in your PowerShell profile.
+- **`louis` is not recognized (Windows):** Open a new terminal after installation. Confirm `%LOCALAPPDATA%\\Louis\\bin` is present in your Windows user PATH and that `louis.cmd` exists there.
 - **`louis: command not found` (Linux):** Open a new Bash terminal so the installer-added `~/.local/bin` PATH entry is loaded. If you use another shell, add `export PATH="$HOME/.local/bin:$PATH"` to that shell's startup file.
 - **Python version error:** Install Python 3.10 or newer, then rerun the setup script.
 - **Virtual environment or pip error:** On Debian/Kali, ensure `python3-venv` and `python3-pip` are installed.
@@ -263,7 +248,7 @@ Louis-Code-and-Browser-Extension/
 ├── web_tools.py                # Web search and page-content extraction
 ├── browser_server.py           # Local WebSocket bridge
 ├── install.py                  # Cross-platform Python environment and key setup
-├── setup_windows.ps1           # Windows setup and PowerShell command registration
+├── setup_windows.ps1           # One-command Windows installer and user PATH registration
 ├── setup_kali.sh               # Kali/Debian setup
 ├── .env.template               # Example environment configuration
 └── louis-chrome-extension/     # Chromium Manifest V3 extension
