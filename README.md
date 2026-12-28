@@ -65,7 +65,7 @@ The Windows setup script can install Python 3.12 through `winget` if a suitable 
 
 ### Windows
 
-Open **PowerShell** in any folder (even `C:\\Windows\\System32`) and paste this entire block. It always clones into your Windows user folder, never into the current protected/system directory:
+Open **PowerShell** in any folder (even `C:\Windows\System32`) and paste this entire block. It always clones into your Windows user folder, never into the current protected/system directory:
 
 ```powershell
 $ErrorActionPreference = "Stop"
@@ -78,7 +78,7 @@ if (-not (Test-Path (Join-Path $repo ".git"))) {
 }
 Set-Location $repo
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-& .\\setup_windows.ps1
+& .\setup_windows.ps1
 if ($LASTEXITCODE -ne 0) { throw "Louis setup failed. Read the error above; your project files are in $repo." }
 ```
 
@@ -88,7 +88,7 @@ The execution-policy change applies only to this PowerShell window. It does not 
 louis
 ```
 
-The setup script installs the Python environment and registers a `louis` function in your PowerShell profile. The project is stored at `$HOME\\Louis-Code-and-Browser-Extension`; do not move or delete that folder while using the command.
+The setup script installs the Python environment and registers a `louis` function in your PowerShell profile. The project is stored at `$HOME\Louis-Code-and-Browser-Extension`; do not move or delete that folder while using the command.
 
 If PowerShell reports that script execution is blocked, inspect the script and follow your device administrator's approved execution policy. Do not blindly bypass organizational security settings.
 
@@ -112,7 +112,7 @@ Open a new terminal, then launch Louis:
 louis
 ```
 
-To keep the PATH change after restarting the terminal, add the export line to your shell profile (for example, `~/.bashrc`) and open a new terminal.
+The installer adds `~/.local/bin` to `~/.bashrc` automatically; opening a new terminal loads it.
 
 ### What the installer does
 
