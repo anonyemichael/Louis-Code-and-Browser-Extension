@@ -109,7 +109,7 @@ The installer adds `~/.local/bin` to `~/.bashrc` automatically; opening a new te
 
 The Windows installer downloads the latest source directly (Git is not required), installs into `%LOCALAPPDATA%\\Louis`, creates an isolated `.venv`, installs the core Python dependencies, prompts for provider keys, and registers a launcher in the Windows user PATH. The Kali/Debian installer uses the cloned project directory and creates a user-level launcher.
 
-During setup, a compact **Louis Quick Connect** terminal screen accepts pasted provider keys without echoing them, tests Ollama Cloud and OpenRouter authentication with short-timeout checks, and shows a clear Connected / Not Verified result. Only verified keys are added; existing saved keys are retained if a newly entered key fails. Optional search keys can be skipped.
+During setup, a compact **Louis Quick Connect** terminal screen accepts pasted provider keys without echoing them, tests Ollama Cloud and OpenRouter authentication with short-timeout checks, and shows a clear Key Accepted / Not Verified result. Only verified keys are added; existing saved keys are retained if a newly entered key fails. Optional search keys can be skipped.
 
 The browser extension is **not silently installed**. You must load it yourself in your browser; see [Browser extension setup](#browser-extension-setup).
 
