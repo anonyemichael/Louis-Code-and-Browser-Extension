@@ -1,6 +1,29 @@
 param([string]$Python = "python")
 $ErrorActionPreference = "Stop"
 $Root = $PSScriptRoot
+function Find-LouisPython {
+    foreach ($cmd in @("py", "python", "python3")) {
+        if (Get-Command $cmd -ErrorAction SilentlyContinue) {
+            try {
+                & $cmd -c "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)" 2>$null
+                if ($LASTEXITCODE -eq 0) { return $cmd }
+            } catch {}
+        }
+    }
+    return $null
+}
+$Python = Find-LouisPython
+if (!$Python) {
+    if (!(Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw "Python 3.10+ is required. Install Windows App Installer (winget), then rerun setup."
+    }
+    Write-Host "Installing Python 3.12 for the current user..."
+    winget install --id Python.Python.3.12 --exact --scope user --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -ne 0) { throw "Python installation failed." }
+    $env:Path = [Environment]::GetEnvironmentVariable("Path","User") + ";" + [Environment]::GetEnvironmentVariable("Path","Machine")
+    $Python = Find-LouisPython
+    if (!$Python) { throw "Python installed but not detected. Open a new PowerShell window and rerun setup." }
+}
 & $Python (Join-Path $Root "install.py")
 if ($LASTEXITCODE -ne 0) { throw "Louis installation failed." }
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
