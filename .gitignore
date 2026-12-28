@@ -7,3 +7,7 @@ __pycache__/
 *.msi
 *.zip
 *.exe
+
+.venv/
+.env.*
+!.env.template
