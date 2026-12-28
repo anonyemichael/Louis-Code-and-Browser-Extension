@@ -2,6 +2,7 @@
 # Run with: irm https://raw.githubusercontent.com/anonyemichael/Louis-Code-and-Browser-Extension/main/setup_windows.ps1 | iex
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 function Find-LouisPython {
     foreach ($candidate in @("py", "python", "python3")) {
         if (Get-Command $candidate -ErrorAction SilentlyContinue) {
@@ -46,7 +47,7 @@ try {
         throw "The downloaded Louis source archive was invalid. No installation was changed."
     }
     Write-Host "Updating application files in $appRoot ..."
-    Copy-Item -Path (Join-Path $source.FullName "*") -Destination $appRoot -Recurse -Force
+    Get-ChildItem -LiteralPath $source.FullName -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $appRoot -Recurse -Force }
     Write-Host ""; Write-Host "Installing Python dependencies and configuring API keys..."
     & $python (Join-Path $appRoot "install.py")
     if ($LASTEXITCODE -ne 0) { throw "Louis Python setup failed. Correct the error above and rerun this installer." }
