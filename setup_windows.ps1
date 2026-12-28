@@ -3,6 +3,13 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+$stageCount = 6
+function Show-Stage([int]$number, [string]$message) {
+    $percent = [int](($number / $stageCount) * 100)
+    Write-Progress -Activity "Louis setup" -Status ("Step {0} of {1} — {2}" -f $number, $stageCount, $message) -PercentComplete $percent
+    Write-Host ""
+    Write-Host ("[{0}/{1}] {2}" -f $number, $stageCount, $message) -ForegroundColor Cyan
+}
 function Find-LouisPython {
     foreach ($candidate in @("py", "python", "python3")) {
         if (Get-Command $candidate -ErrorAction SilentlyContinue) {
@@ -24,6 +31,7 @@ $repoZip = "https://codeload.github.com/anonyemichael/Louis-Code-and-Browser-Ext
 try {
     Write-Host ""; Write-Host "=== Louis installer ===" -ForegroundColor Cyan
     Write-Host "Installing for the current Windows user. No administrator access or Git installation is required."
+    Show-Stage 1 "Checking your Windows setup"
     New-Item -ItemType Directory -Force -Path $tempRoot, $appRoot, $binRoot | Out-Null
     $python = Find-LouisPython
     if (-not $python) {
@@ -39,22 +47,24 @@ try {
         $python = Find-LouisPython
         if (-not $python) { throw "Python was installed but is not available in this PowerShell session. Close PowerShell, reopen it, and paste the one-line installer again." }
     }
-    Write-Host ""; Write-Host "Downloading the latest Louis source..."
+    Show-Stage 2 "Downloading the latest Louis version"
     Invoke-WebRequest -Uri $repoZip -OutFile $zipPath -UseBasicParsing
     Expand-Archive -LiteralPath $zipPath -DestinationPath $extractRoot -Force
     $source = Get-ChildItem -LiteralPath $extractRoot -Directory | Select-Object -First 1
     if (-not $source -or -not (Test-Path (Join-Path $source.FullName "louis.py"))) {
         throw "The downloaded Louis source archive was invalid. No installation was changed."
     }
-    Write-Host "Updating application files in $appRoot ..."
+    Show-Stage 3 "Updating Louis application files"
+    Write-Host "Install folder: $appRoot"
     Get-ChildItem -LiteralPath $source.FullName -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $appRoot -Recurse -Force }
-    Write-Host ""; Write-Host "Installing Python dependencies and configuring API keys..."
+    Show-Stage 4 "Installing dependencies and opening Quick Connect"
     & $python (Join-Path $appRoot "install.py")
     if ($LASTEXITCODE -ne 0) { throw "Louis Python setup failed. Correct the error above and rerun this installer." }
     $venvPython = Join-Path $appRoot ".venv\Scripts\python.exe"
     if (-not (Test-Path $venvPython)) { throw "The virtual-environment Python executable was not created." }
     & $venvPython -c "import rich, websockets"
     if ($LASTEXITCODE -ne 0) { throw "Dependency verification failed. Rerun the installer after checking your internet connection." }
+    Show-Stage 6 "Registering the louis command"
     $launcher = Join-Path $binRoot "louis.cmd"
     $launcherContent = "@echo off" + [Environment]::NewLine + '"' + $venvPython + '" "' + (Join-Path $appRoot "louis.py") + '" %*' + [Environment]::NewLine
     Set-Content -LiteralPath $launcher -Value $launcherContent -Encoding ASCII
@@ -67,6 +77,7 @@ try {
     if (-not ($env:Path -split ";" | Where-Object { $_.TrimEnd("\") -ieq $binRoot.TrimEnd("\") })) {
         $env:Path = $env:Path.TrimEnd(";") + ";" + $binRoot
     }
+    Write-Progress -Activity "Louis setup" -Completed
     Write-Host ""; Write-Host "Louis installed and verified." -ForegroundColor Green
     Write-Host "Application: $appRoot"
     Write-Host "Launcher:    $launcher"
