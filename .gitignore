@@ -1,20 +1,16 @@
+# Environment credentials
 .env
+.env.*
+!.env.template
+
+# Local runtime data
+.louis_sessions/
 .louis-browser-profile/
+.venv/
 __pycache__/
 *.pyc
 
+# Build artifacts
 *.msi
 *.zip
 *.exe
-
-.venv/
-.env.*
-!.env.template
-
-
-# Local session history and private runtime data
-.louis_sessions/
-.louis-browser-profile/
-.env
-.env.*
-!.env.template
