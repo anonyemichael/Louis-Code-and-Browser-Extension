@@ -1,55 +1,20 @@
-param(
-    [Parameter(Mandatory = $false)]
-    [string]$OllamaApiKey,
-
-    [Parameter(Mandatory = $false)]
-    [string]$InstallPath = "C:\Users\atubt\Documents\Codex\Louis-Agent"
-)
-
+param([string]$Python = "python")
 $ErrorActionPreference = "Stop"
-
-$BundledPython = "C:\Users\atubt\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
-if (Get-Command python -ErrorAction SilentlyContinue) {
-    $PythonExe = "python"
-}
-elseif (Test-Path -LiteralPath $BundledPython) {
-    $PythonExe = $BundledPython
-}
-else {
-    $PythonExe = "python"
-    Write-Host "[!] Python was not found on PATH. Install Python or edit the louis function after setup."
-}
-
-if ($OllamaApiKey) {
-    [Environment]::SetEnvironmentVariable("OLLAMA_API_KEY", $OllamaApiKey, "User")
-    $env:OLLAMA_API_KEY = $OllamaApiKey
-    Write-Host "[+] OLLAMA_API_KEY saved to the current user's environment."
-}
-else {
-    Write-Host "[i] No API key supplied. Set it later with:"
-    Write-Host '    [Environment]::SetEnvironmentVariable("OLLAMA_API_KEY", "your-key", "User")'
-}
-
-if (!(Test-Path -LiteralPath $PROFILE)) {
-    New-Item -ItemType File -Path $PROFILE -Force | Out-Null
-}
-
-$LouisPy = Join-Path $InstallPath "louis.py"
-$FunctionLine = "function louis { & `"$PythonExe`" `"$LouisPy`" @args }"
-$ProfileText = Get-Content -LiteralPath $PROFILE -Raw -ErrorAction SilentlyContinue
-
-if ($ProfileText -notmatch [regex]::Escape($FunctionLine)) {
-    Add-Content -LiteralPath $PROFILE -Value ""
-    Add-Content -LiteralPath $PROFILE -Value "# Louis CLI"
-    Add-Content -LiteralPath $PROFILE -Value $FunctionLine
-    Write-Host "[+] Added louis function to $PROFILE"
-}
-else {
-    Write-Host "[i] louis function already exists in $PROFILE"
-}
-
-Write-Host "[+] Open a new PowerShell window, then run:"
-Write-Host "    louis `"inspect this folder and summarize the project`""
-Write-Host ""
-Write-Host "[i] Optional dependency install:"
-Write-Host "    louis --install-deps"
+$Root = $PSScriptRoot
+& $Python (Join-Path $Root "install.py")
+if ($LASTEXITCODE -ne 0) { throw "Louis installation failed." }
+$Py = Join-Path $Root ".venv\Scripts\python.exe"
+$Entry = Join-Path $Root "louis.py"
+$Parent = Split-Path -Parent $PROFILE
+New-Item -ItemType Directory -Force -Path $Parent | Out-Null
+if (!(Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE | Out-Null }
+$Start = "# BEGIN LOUIS CLI"
+$End = "# END LOUIS CLI"
+$Body = Get-Content -Raw -LiteralPath $PROFILE
+if ($null -eq $Body) { $Body = "" }
+$Body = [regex]::Replace($Body, "(?ms)^# BEGIN LOUIS CLI.*?^# END LOUIS CLI\s*", "")
+$PyEsc = $Py.Replace("'", "''")
+$EntryEsc = $Entry.Replace("'", "''")
+$Block = "`n$Start`nfunction louis { & '$PyEsc' '$EntryEsc' @args }`n$End`n"
+Set-Content -LiteralPath $PROFILE -Value ($Body + $Block) -Encoding UTF8
+Write-Host "Louis installed. Open a new PowerShell window, then type louis."
