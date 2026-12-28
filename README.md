@@ -1,228 +1,285 @@
-# Louis Code and Browser Extension
+# Louis Code & Browser Extension
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-1.0.0-green.svg)
-![Python](https://img.shields.io/badge/python-3.8%2B-blue)
-![Chrome Extension](https://img.shields.io/badge/extension-Chrome-yellow)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
+![Browser](https://img.shields.io/badge/browser-Chromium%20extension-yellow)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-Louis is an advanced, terminal-based local automation and cybersecurity assistant paired with a native Chrome browser extension. Designed for developers, cybersecurity professionals, and power users, Louis bridges the gap between your local OS and the web browser.
+Louis is a local, terminal-based AI assistant with an optional Chromium browser extension. It combines model routing, local workspace tools, web research, and browser interaction through a WebSocket bridge.
 
-It acts as an autonomous multi-agent system that routes tasks intelligently to specialized LLMs based on intent (coding, planning, general querying, or vision). From the unified CLI, Louis can edit local files, execute shell commands, perform deep web searches, and physically interact with browser pages (clicking, typing, reading DOMs, and taking screenshots). It even features a built-in memory system and meeting capture tools for Zoom and Teams.
+The repository includes setup scripts for Windows PowerShell and Kali/Debian-based Linux. The installer creates an isolated Python environment, installs the core Python packages, and interactively configures provider credentials.
 
-## Table of Contents
-- [Key Features](#key-features)
-- [Why Louis Code?](#why-louis-code)
-- [Technologies Used](#technologies-used)
-- [How It Works (Architecture)](#how-it-works-architecture)
-- [Agent Tools & Capabilities](#agent-tools--capabilities)
+> **Important:** Louis can run commands and interact with browser pages when those tools are used. Review actions before approving them, use it only on systems and websites you are authorized to access, and never expose the local browser bridge to untrusted networks.
+
+## Contents
+
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Requirements](#requirements)
 - [Installation](#installation)
-- [Usage & Commands](#usage--commands)
-- [Project Structure](#project-structure)
-- [Future Roadmap](#future-roadmap)
+  - [Windows](#windows)
+  - [Kali Linux / Debian](#kali-linux--debian)
+- [API keys and model configuration](#api-keys-and-model-configuration)
+- [Browser extension setup](#browser-extension-setup)
+- [Using Louis](#using-louis)
+- [Updating and uninstalling](#updating-and-uninstalling)
+- [Troubleshooting](#troubleshooting)
+- [Project structure](#project-structure)
 - [Contributing](#contributing)
 - [License](#license)
-- [Author](#author)
 
-## Key Features
+## Features
 
-- **Multi-Agent Routing System**: Analyzes your prompt and automatically routes it to the best free model for the job: `coder` (e.g., Qwen3 Coder), `planner` (e.g., Nemotron 3), `general` (e.g., Gemma 4), or `vision` (e.g., Llama 3.2 Vision).
-- **Web Browser Automation**: Connects to a custom Chrome extension via WebSockets. Louis can navigate, click, type stealthily, scroll, and screenshot pages for visual context.
-- **Meeting & Slide Capture**: Specialized tools to scrape live closed captions from Zoom/Teams meetings and automatically capture unique slides, exporting them to HTML notes.
-- **Long-Term Memory System**: Remembers user preferences and facts across sessions natively in `~/.louis_memory.json`.
-- **Enhanced Web Search**: Multi-provider search with automatic fallback using Google Custom Search, Tavily API, and DuckDuckGo (HTML scraping).
-- **Provider Fallback & Key Rotation**: Combines local Ollama with OpenRouter Cloud APIs. Automatically falls back to OpenRouter on API rate limits and cycles through an array of API keys to ensure zero downtime.
-- **Interactive Terminal UI**: Built with `rich`, featuring beautiful syntax highlighting, live spinners, session history tables, and interactive model pickers.
-- **Cross-Platform**: Automated setup scripts for Windows PowerShell (`.ps1`) and Kali Linux Bash (`.sh`).
+- **Model routing:** Separate model assignments for coding, planning, general questions, and vision.
+- **Provider support:** Ollama-hosted models and OpenRouter fallback, with optional key rotation where configured.
+- **Workspace tools:** Read and write files, list directories, and run local shell commands.
+- **Web research:** Search and retrieve web content using the configured search providers.
+- **Browser automation:** Optional Chrome/Chromium extension connected to the Python process over a local WebSocket.
+- **Interactive terminal:** Rich terminal output, session history, model selection, and slash commands.
+- **Meeting notes and slide capture:** Tools for capturing available meeting captions and presentation slides in supported browser sessions.
+- **Cross-platform setup:** Windows PowerShell and Kali/Debian installation scripts.
 
-## Why Louis Code?
+Actual model availability, API limits, and optional provider features depend on the accounts and services you configure.
 
-Managing disjointed AI tools across different tabs creates friction. Louis eliminates context switching by placing a highly capable, extensible AI agent directly into your terminal. It doesn't just answer questions—it can reach out into your OS to execute commands, read files, and reach into your active browser to scrape data, bypass simple bot detection, and automate web workflows. It's a complete ecosystem for automated pentesting, web scraping, and advanced local development.
+## How it works
 
-## Technologies Used
+Louis has two main parts:
 
-- **Language**: Python 3.8+, JavaScript, HTML/CSS
-- **CLI Framework**: `rich` (Terminal UI), `argparse`
-- **APIs**: Ollama (Local/Cloud), OpenRouter, Tavily, Google Custom Search
-- **Browser Tech**: Chrome Extensions API (Manifest V3), WebSockets (`asyncio`)
+1. **Python CLI:** Runs locally, routes requests to configured models, and provides the local tools.
+2. **Browser extension (optional):** A Manifest V3 Chromium extension that communicates with the local WebSocket bridge. It can provide page context and perform supported page interactions after you explicitly load and enable it.
 
-## How It Works (Architecture)
+The default WebSocket port is `7865`. Keep the bridge local and do not forward or expose this port publicly.
 
-Louis operates via a two-part architecture communicating over WebSockets:
+## Requirements
 
-<details>
-<summary><b>1. Python CLI Core (The Brain)</b></summary>
-The main `louis.py` script parses your commands, classifies the intent, and delegates it to the assigned LLM. It intercepts structured JSON tool calls from the LLM, executes local commands, or forwards browser-specific tools to the WebSocket server running on `ws://localhost:7865`.
-</details>
+- Windows 10/11 or a compatible Linux distribution.
+- Git installed and available in your terminal.
+- Python **3.10 or newer**.
+- Internet access for installation and hosted model/API use.
+- A supported Chromium-based browser if you want browser automation.
+- At least one supported model-provider API key for hosted AI inference.
 
-<details>
-<summary><b>2. Chrome Extension (The Hands & Eyes)</b></summary>
-The extension runs a background Service Worker that maintains a persistent WebSocket connection to the Python CLI. Content scripts are injected into active tabs to execute DOM interactions (`click`, `type`, `scroll`), extract page text, take screenshots, and apply stealth modifications to evade bot detection.
-</details>
-
-## Agent Tools & Capabilities
-
-Louis is equipped with **23 autonomous tools** that it can invoke dynamically based on your request:
-
-### Local System & OS
-- `list_directory`, `read_file`, `write_file`: Full workspace file I/O.
-- `execute_command`: Run native shell commands and return `stdout`/`stderr`.
-
-### Web Search & Scraping
-- `web_search`: Search across Google, Tavily, and DuckDuckGo.
-- `fetch_url`: Fetch and clean readable text from a URL.
-- `web_search_deep`: Search and deeply extract full content from the top 3 results.
-- `extract_page`: Enhanced text extraction with readability heuristics.
-
-### Browser Automation (Requires `/browser`)
-- `browse_to`, `new_tab`: Navigate the active browser.
-- `click_element`, `type_text`, `submit_form`: Interact with DOM elements (supports stealth typing).
-- `read_page`, `get_page_elements`: Extract DOM context for the LLM.
-- `scroll_page`, `take_screenshot`: Scroll and capture visual context (automatically triggers vision models).
-- `batch_browser_actions`: Queue multiple interactions in a single pass.
-
-### Meeting & Presentation Tools
-- `start_notes`, `stop_notes`, `download_notes`: Scrape and compile live closed captions from Zoom or Teams web clients.
-- `start_slide_capture`, `stop_slide_capture`: Automatically detect and capture unique slides during a presentation.
-
-### Persistent Memory
-- `save_memory`, `read_memory`: Store and retrieve user preferences permanently.
+The Windows setup script can install Python 3.12 through `winget` if a suitable Python version is not detected. The Linux setup script can install Python and virtual-environment support through `apt` on Debian-based systems. These system package steps may request administrator privileges.
 
 ## Installation
 
-### Quick setup
+### Windows
 
-Install Git first. Windows setup detects Python 3.10+ and can install Python 3.12 using winget if missing. Debian/Kali setup can install Python and venv support using apt (sudo may prompt). If winget or apt is unavailable, install Python 3.10+ and venv support manually. Internet access is required.
-
-**Windows PowerShell**
+Open **PowerShell** and run:
 
 ```powershell
 git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git
 cd Louis-Code-and-Browser-Extension
 .\setup_windows.ps1
-. $PROFILE
+```
+
+Close and reopen PowerShell, then start Louis:
+
+```powershell
 louis
 ```
 
-If PowerShell blocks the script, review it first and use your organization's approved execution policy. The installer registers a per-user PowerShell function; keep the cloned folder in place.
+The setup script installs the Python environment and registers a `louis` function in your PowerShell profile. Keep the cloned project folder in its current location because the command points to that folder.
 
-**Linux / Kali / Debian**
+If PowerShell reports that script execution is blocked, inspect the script and follow your device administrator's approved execution policy. Do not blindly bypass organizational security settings.
+
+### Kali Linux / Debian
+
+Open a terminal and run:
 
 ```bash
 git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git
 cd Louis-Code-and-Browser-Extension
 bash setup_kali.sh
+```
+
+Add the user-level command directory to your PATH for the current terminal:
+
+```bash
 export PATH="$HOME/.local/bin:$PATH"
+```
+
+Then launch Louis:
+
+```bash
 louis
 ```
 
-Add the PATH export to your shell profile if needed. The Linux command points to the cloned folder, so keep it in place.
+To keep the PATH change after restarting the terminal, add the export line to your shell profile (for example, `~/.bashrc`) and open a new terminal.
 
-The installer creates a local virtual environment, installs the core dependencies, and prompts for keys with hidden input. Windows may show an installer or administrator approval prompt. The browser extension still requires a supported browser and manual approval through its extension settings; the installer does not bypass browser security controls. Press Enter to skip optional keys or retain an existing value. At least one provider key is needed for cloud inference.
+### What the installer does
 
-- **Ollama Cloud:** primary provider.
-- **OpenRouter:** optional fallback provider; free model availability and limits vary.
-- **Tavily:** optional web search provider.
-- **Google API key and CSE ID:** optional Custom Search provider; supply both.
+The setup process:
 
-Keys are stored in the local `.env` file, not encrypted. Do not commit or share it. On Unix the installer creates it with owner-only permissions. Existing custom model settings are preserved; known old defaults are migrated. Environment variables already set in your shell can override file values.
+1. Checks for a supported Python version and, where possible, offers to install it.
+2. Creates a project-local `.venv` virtual environment.
+3. Installs the core Python dependencies (`rich` and `websockets`).
+4. Prompts for provider and optional search API keys using hidden input.
+5. Writes configuration to a local `.env` file.
+6. Registers the `louis` command for your user.
 
-### Default models
+The browser extension is **not silently installed**. You must load it yourself in your browser; see [Browser extension setup](#browser-extension-setup).
 
-| Role | Ollama Cloud model |
+## API keys and model configuration
+
+During installation, Louis prompts for the following values:
+
+| Variable | Purpose | Required? |
+| --- | --- | --- |
+| `OLLAMA_API_KEYS` | Ollama Cloud key(s); comma-separated values can be used for key rotation | One provider key is required for hosted inference |
+| `OPENROUTER_API_KEYS` | Optional OpenRouter fallback key(s) | Optional |
+| `TAVILY_API_KEY` | Tavily web search | Optional |
+| `GOOGLE_API_KEY` | Google Custom Search API key | Optional |
+| `GOOGLE_CSE_ID` | Google Programmable Search Engine ID; used with the Google API key | Optional |
+
+Press **Enter** at a prompt to keep an existing value or leave an optional value unset. You can edit the generated `.env` file later.
+
+### Default model assignments
+
+The installer writes these initial hosted-model assignments:
+
+| Role | Default model |
 | --- | --- |
 | Coding | `qwen3-coder:480b-cloud` |
 | Planning | `deepseek-v4.1-flash:1214-cloud` |
 | General | `deepseek-v4.1-flash:1214-cloud` |
 | Vision | `deepseek-v4.1-flash:1214-cloud` |
 
-These are hosted models, not local downloads. Cloud access and pricing depend on your provider plan. Override the role variables in `.env` or use `/model` to select a model. See [Ollama model library](https://ollama.com/library) for availability.
+These are provider model identifiers, not local model downloads. Availability and usage limits can change. Check the [Ollama model library](https://ollama.com/library) and your provider account before relying on a model.
 
-### Browser extension
+You can change the model variables in `.env` or use `/model` inside Louis to choose a model. Use `/auto` to return to automatic routing.
 
-1. Open `chrome://extensions` in a Chromium-based browser.
-2. Enable Developer mode and choose **Load unpacked**.
-3. Select the `louis-chrome-extension` directory.
-4. Start Louis and use `/browser` to start the local bridge.
+### Protect your credentials
 
-The browser bridge is intended for trusted local use. Review permissions and avoid exposing its port to untrusted networks.
+- Keep `.env` private. It contains API credentials in plain text.
+- Do not commit, upload, screenshot, or share your `.env` file.
+- The repository's `.gitignore` excludes `.env` and the virtual environment.
+- On Unix-like systems, the installer creates `.env` with owner-only file permissions.
+- If a key is exposed, revoke it with its provider and create a replacement.
 
-### Updating
+## Browser extension setup
 
-Pull changes in the cloned directory and rerun the platform setup script. Existing keys are retained when you press Enter. Back up local configuration first. Do not commit `.env`, `.venv`, or session data.
+After installing Louis:
 
-## Usage & Commands
+1. Open `chrome://extensions` in Chrome, or the equivalent extensions page in your Chromium-based browser.
+2. Turn on **Developer mode**.
+3. Select **Load unpacked**.
+4. Choose the repository's `louis-chrome-extension` folder.
+5. Start Louis and enter `/browser` to start the local browser bridge.
+6. Follow the connection instructions shown by Louis and approve browser permissions as required.
 
-Start the agent from your terminal in any directory:
+The extension requires manual browser approval by design. Do not install unpacked extensions from sources you do not trust. Browser interaction should be used only with pages and accounts you are authorized to access.
+
+## Using Louis
+
+Start the interactive assistant:
+
 ```bash
-louis "summarize the python scripts in this directory"
+louis
 ```
 
-To enable browser automation, start the WebSocket server from inside the Louis interface:
+You can also pass an initial request:
+
 ```bash
-louis> /browser
-```
-Then interact with the browser directly through natural language:
-```bash
-louis> Go to google.com, search for Python decorators, and take a screenshot of the results.
-louis> Start taking notes from this Zoom tab.
+louis "summarize the Python files in this project"
 ```
 
-### Interactive CLI Commands
-- `/model` - Interactively select and force a specific model (disables auto-routing).
-- `/auto` - Re-enable multi-agent auto-routing.
-- `/agents` - Show current agent model assignments.
-- `/browser` - Start the WebSocket server and show Chrome extension instructions.
-- `/history` or `/resume` - Browse and resume past conversational sessions.
-- `/save` - Save the current session manually.
-- `/clear` - Start a fresh session.
-- `/pwd` - Print the current working directory.
-- `/exit` or `/quit` - Save and quit.
+To start the browser bridge from the Louis prompt:
 
-## Project Structure
+```text
+/browser
+```
+
+Example requests after the bridge is connected:
+
+```text
+Open the documentation page and summarize its main sections.
+Read the visible page content in the active tab.
+```
+
+### Interactive commands
+
+| Command | Description |
+| --- | --- |
+| `/model` | Select a model and set a specific model for the session |
+| `/auto` | Re-enable automatic model routing |
+| `/agents` | Show current agent model assignments |
+| `/browser` | Start the local WebSocket browser bridge |
+| `/history` | Browse previous sessions |
+| `/resume` | Resume a previous session |
+| `/save` | Save the current session |
+| `/clear` | Start a fresh conversation |
+| `/pwd` | Show the current working directory |
+| `/exit`, `/quit` | Save and exit |
+
+## Updating and uninstalling
+
+### Update
+
+Open a terminal in the cloned repository:
+
+```bash
+git pull
+```
+
+Then rerun the platform setup script:
+
+- **Windows:** `./setup_windows.ps1` in PowerShell.
+- **Linux:** `bash setup_kali.sh`.
+
+The installer keeps existing API key values when you press Enter at the prompts. Back up your local `.env` file before making manual configuration changes.
+
+### Uninstall
+
+1. Remove the Louis function block from your PowerShell profile on Windows, or delete the `~/.local/bin/louis` launcher on Linux.
+2. Delete the cloned `Louis-Code-and-Browser-Extension` folder when you no longer need it. This also removes its local virtual environment and local `.env` configuration.
+3. Remove the unpacked Louis extension from your browser's extensions page.
+
+Keep a secure copy of any configuration you want to retain before deleting the project folder.
+
+## Troubleshooting
+
+- **`louis` is not recognized (Windows):** Close and reopen PowerShell after setup. Confirm the project folder still exists and that the Louis block is present in your PowerShell profile.
+- **`louis: command not found` (Linux):** Run `export PATH="$HOME/.local/bin:$PATH"` and add it to your shell profile if necessary.
+- **Python version error:** Install Python 3.10 or newer, then rerun the setup script.
+- **Virtual environment or pip error:** On Debian/Kali, ensure `python3-venv` and `python3-pip` are installed.
+- **No model response:** Check that at least one provider key is configured in `.env`, that the key is valid, and that the selected model is available to your account.
+- **Browser does not connect:** Confirm Louis is running, start `/browser`, check that the extension is enabled, and verify that the local bridge port is not being blocked.
+- **Search provider unavailable:** Search integrations are optional. Check the corresponding key and provider account limits.
+
+## Project structure
 
 ```text
 Louis-Code-and-Browser-Extension/
-├── louis.py                    # Main CLI entry point, multi-agent router, and tool definitions
-├── web_tools.py                # Multi-provider web search and HTML content extraction
-├── browser_server.py           # WebSocket bridge for the Chrome extension
-├── setup_windows.ps1           # Windows environment & profile setup
-├── setup_kali.sh               # Linux environment & profile setup
-├── .env.template               # Template for API keys and configuration
-└── louis-chrome-extension/     # The Chrome Extension source code
-    ├── manifest.json           # Extension Manifest V3
-    ├── background.js           # Service worker handling WebSocket connection
-    ├── content.js              # DOM interaction and scraping logic
-    ├── stealth.js              # Bot-evasion script injected at document_start
-    └── sidepanel.html          # Extension UI
+├── louis.py                    # Main CLI, model routing, and agent tools
+├── web_tools.py                # Web search and page-content extraction
+├── browser_server.py           # Local WebSocket bridge
+├── install.py                  # Cross-platform Python environment and key setup
+├── setup_windows.ps1           # Windows setup and PowerShell command registration
+├── setup_kali.sh               # Kali/Debian setup
+├── .env.template               # Example environment configuration
+└── louis-chrome-extension/     # Chromium Manifest V3 extension
 ```
-
-## Future Roadmap
-
-- **Enhanced DOM Understanding**: Improve content script heuristics to better handle Shadow DOMs and complex React/Vue virtual DOM elements.
-- **Cross-Browser Support**: Expand manifest compatibility to fully support Firefox.
-- **Dockerized Environments**: Provide isolated Docker containers for executing generated code safely during automated pentesting or coding tasks.
 
 ## Contributing
 
-Contributions are always welcome! If you'd like to improve Louis:
-1. Fork the repository.
-2. Create a new feature branch (`git checkout -b feature/amazing-feature`).
-3. Commit your changes (`git commit -m 'Add amazing feature'`).
-4. Push to the branch (`git push origin feature/amazing-feature`).
-5. Open a Pull Request.
+Contributions and bug reports are welcome.
 
-Please ensure your code follows the existing style and all new features are documented.
+1. Fork the repository.
+2. Create a feature branch.
+3. Make and test your changes.
+4. Document new configuration options or commands.
+5. Open a pull request describing the change and how it was tested.
+
+Do not include API keys, personal session data, or other secrets in commits or issue reports.
 
 ## License
 
-This project is open-source and available under the MIT License.
+This project is licensed under the [MIT License](LICENSE).
 
 ## Author
 
-**Anonye Michael Ayinterima**  
-*Computer Engineering Student at UENR*  
-*Software Engineer*  
-*Founder of StayHub Ghana*  
+**Anonye Michael Ayinterima**
 
-- **GitHub:** [https://github.com/anonyemichael](https://github.com/anonyemichael)
-- **LinkedIn:** [Anonye Michael](https://www.linkedin.com/in/anonye-michael-39112437b)
+- GitHub: [@anonyemichael](https://github.com/anonyemichael)
+- LinkedIn: [Anonye Michael](https://www.linkedin.com/in/anonye-michael-39112437b)
