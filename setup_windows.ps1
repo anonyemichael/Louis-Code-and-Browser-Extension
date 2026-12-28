@@ -1,7 +1,7 @@
 # Louis one-command Windows installer / updater.
 # Run with: irm https://raw.githubusercontent.com/anonyemichael/Louis-Code-and-Browser-Extension/main/setup_windows.ps1 | iex
 $ErrorActionPreference = "Stop"
-$ProgressPreference = "SilentlyContinue"
+$ProgressPreference = "Continue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $stageCount = 6
 function Show-Stage([int]$number, [string]$message) {
@@ -60,6 +60,7 @@ try {
     Show-Stage 4 "Installing dependencies and opening Quick Connect"
     & $python (Join-Path $appRoot "install.py")
     if ($LASTEXITCODE -ne 0) { throw "Louis Python setup failed. Correct the error above and rerun this installer." }
+    Show-Stage 5 "Checking installed components"
     $venvPython = Join-Path $appRoot ".venv\Scripts\python.exe"
     if (-not (Test-Path $venvPython)) { throw "The virtual-environment Python executable was not created." }
     & $venvPython -c "import rich, websockets"
