@@ -1073,15 +1073,22 @@ def send_chat(messages: list[dict], model: str, base_url: str,
     auto_model = model in AGENT_MODELS.values() or model == OPENROUTER_DEFAULT_MODEL
     prefer_openrouter = bool(_openrouter_keys.keys) and (is_or or auto_model)
     openrouter_attempted = False
+    last_openrouter_error: Exception | None = None
+    openrouter_model: str | list[str] = fallback_chain if auto_model else model
 
     def try_openrouter() -> tuple[str, str]:
-        nonlocal openrouter_attempted
+        nonlocal openrouter_attempted, last_openrouter_error
         openrouter_attempted = True
-        answer = _try_with_key_rotation(
-            lambda api_key, **kw: _send_openrouter(messages, fallback_chain, api_key, temperature),
-            _openrouter_keys, "OpenRouter",
-        )
-        return answer, "OpenRouter Free · " + role
+        try:
+            answer = _try_with_key_rotation(
+                lambda api_key, **kw: _send_openrouter(messages, openrouter_model, api_key, temperature),
+                _openrouter_keys, "OpenRouter",
+            )
+            label = "OpenRouter Free · " + role if isinstance(openrouter_model, list) else "OpenRouter · " + str(openrouter_model)
+            return answer, label
+        except (ProviderError, SetupFault) as exc:
+            last_openrouter_error = exc
+            raise
 
     if prefer_openrouter:
         try:
@@ -1099,7 +1106,7 @@ def send_chat(messages: list[dict], model: str, base_url: str,
     )
     ollama_model = (
         get_env_value("OLLAMA_MODEL") or "qwen3-coder:480b-cloud"
-        if is_or and auto_model else model
+        if auto_model else model
     )
     if _ollama_keys.keys or not prefer_openrouter:
         try:
@@ -1122,6 +1129,8 @@ def send_chat(messages: list[dict], model: str, base_url: str,
         except (ProviderError, SetupFault) as exc:
             raise SetupFault(f"[!] Free OpenRouter route failed: {exc}") from exc
 
+    if last_openrouter_error:
+        raise SetupFault(f"[!] Free OpenRouter route failed: {last_openrouter_error}") from last_openrouter_error
     raise SetupFault("[!] No usable provider is configured. Run louis-setup and add a valid provider key.")
 
 
