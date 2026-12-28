@@ -19,8 +19,19 @@ def run(*args):
     subprocess.run([str(a) for a in args], check=True)
 
 
+def clean_api_key(key):
+    """Normalize pasted credentials without displaying them."""
+    key = key.strip().strip("'\\\"")
+    if key.lower().startswith("bearer "):
+        key = key[7:].strip()
+    return key
+
+
 def test_api_key(provider, key):
     """Fast auth-only check. Never print or return the secret."""
+    key = clean_api_key(key)
+    if not key:
+        return False, "Empty key"
     if provider == "Ollama Cloud":
         url = "https://ollama.com/api/tags"
     else:
@@ -115,7 +126,8 @@ def configure():
             results.add_row(provider, "[yellow]Skipped — can add later[/yellow]")
             continue
 
-        keys = [item.strip() for item in candidate.split(",") if item.strip()]
+        keys = [clean_api_key(item) for item in candidate.split(",")]
+        keys = [item for item in keys if item]
         valid = []
         statuses = []
         for index, key in enumerate(keys, start=1):
@@ -152,20 +164,22 @@ def configure():
         if value:
             values[key] = value
 
+    free_first = bool(values.get("OPENROUTER_API_KEYS") or values.get("OPENROUTER_API_KEY"))
+    auto_model = "openrouter/free" if free_first else "qwen3-coder:480b-cloud"
     defaults = {
         "OLLAMA_MODEL": "qwen3-coder:480b-cloud",
-        "CODER_MODEL": "qwen3-coder:480b-cloud",
-        "PLANNER_MODEL": "deepseek-v4.1-flash:1214-cloud",
-        "GENERAL_MODEL": "deepseek-v4.1-flash:1214-cloud",
-        "VISION_MODEL": "deepseek-v4.1-flash:1214-cloud",
+        "CODER_MODEL": auto_model,
+        "PLANNER_MODEL": auto_model,
+        "GENERAL_MODEL": auto_model,
+        "VISION_MODEL": auto_model,
         "LOUIS_WS_PORT": "7865",
     }
     old_defaults = {
         "OLLAMA_MODEL": {"qwen3-coder:480b"},
-        "CODER_MODEL": {"qwen3-coder:480b"},
-        "PLANNER_MODEL": {"nemotron-3-super"},
-        "GENERAL_MODEL": {"gemma4:31b"},
-        "VISION_MODEL": {"meta-llama/llama-3.2-11b-vision-instruct:free"},
+        "CODER_MODEL": {"qwen3-coder:480b", "qwen3-coder:480b-cloud"},
+        "PLANNER_MODEL": {"nemotron-3-super", "deepseek-v4.1-flash:1214-cloud"},
+        "GENERAL_MODEL": {"gemma4:31b", "deepseek-v4.1-flash:1214-cloud"},
+        "VISION_MODEL": {"meta-llama/llama-3.2-11b-vision-instruct:free", "deepseek-v4.1-flash:1214-cloud"},
     }
     for key, value in defaults.items():
         if key not in values or values[key] in old_defaults.get(key, set()):
