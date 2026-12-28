@@ -18,4 +18,12 @@ if ! python3 -c 'import ensurepip' >/dev/null 2>&1; then
   fi
 fi
 python3 install.py
-echo 'Run: export PATH="$HOME/.local/bin:$PATH"; louis'
+
+# Persist the user-level launcher path for future Bash sessions.
+PROFILE="$HOME/.bashrc"
+PATH_LINE='export PATH="$HOME/.local/bin:$PATH"'
+touch "$PROFILE"
+if ! grep -Fqx "$PATH_LINE" "$PROFILE"; then
+  printf '\n%s\n' "$PATH_LINE" >> "$PROFILE"
+fi
+printf '\nSetup complete. Open a new terminal and run: louis\n'
