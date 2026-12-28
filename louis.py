@@ -118,7 +118,7 @@ OPENROUTER_FALLBACK_CHAINS = {
 }
 
 # Default OpenRouter model when auto-switching from unavailable Ollama
-OPENROUTER_DEFAULT_MODEL = "google/gemma-4-31b-it:free"
+OPENROUTER_DEFAULT_MODEL = "openrouter/free"
 
 # Retry-with-backoff settings for rate-limited requests
 RETRY_MAX_ATTEMPTS  = 2      # retries per key per model (0 = no retries)
