@@ -91,7 +91,7 @@ Louis is equipped with **23 autonomous tools** that it can invoke dynamically ba
 
 ### Quick setup
 
-Install Git and Python 3.10+ first. On Windows, ensure Python is on PATH. On Debian/Kali, install the Python venv package if needed (`sudo apt install python3-venv`).
+Install Git first. Windows setup detects Python 3.10+ and can install Python 3.12 using winget if missing. Debian/Kali setup can install Python and venv support using apt (sudo may prompt). If winget or apt is unavailable, install Python 3.10+ and venv support manually. Internet access is required.
 
 **Windows PowerShell**
 
@@ -117,7 +117,7 @@ louis
 
 Add the PATH export to your shell profile if needed. The Linux command points to the cloned folder, so keep it in place.
 
-The installer creates a local virtual environment, installs the core dependencies, and prompts for keys with hidden input. Press Enter to skip optional keys or retain an existing value. At least one provider key is needed for cloud inference.
+The installer creates a local virtual environment, installs the core dependencies, and prompts for keys with hidden input. Windows may show an installer or administrator approval prompt. The browser extension still requires a supported browser and manual approval through its extension settings; the installer does not bypass browser security controls. Press Enter to skip optional keys or retain an existing value. At least one provider key is needed for cloud inference.
 
 - **Ollama Cloud:** primary provider.
 - **OpenRouter:** optional fallback provider; free model availability and limits vary.
