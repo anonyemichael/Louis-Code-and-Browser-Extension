@@ -69,6 +69,9 @@ try {
     $launcher = Join-Path $binRoot "louis.cmd"
     $launcherContent = "@echo off" + [Environment]::NewLine + '"' + $venvPython + '" "' + (Join-Path $appRoot "louis.py") + '" %*' + [Environment]::NewLine
     Set-Content -LiteralPath $launcher -Value $launcherContent -Encoding ASCII
+    $setupLauncher = Join-Path $binRoot "louis-setup.cmd"
+    $setupContent = "@echo off" + [Environment]::NewLine + '"' + $venvPython + '" "' + (Join-Path $appRoot "install.py") + '" --venv-run --configure-only %*' + [Environment]::NewLine
+    Set-Content -LiteralPath $setupLauncher -Value $setupContent -Encoding ASCII
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
     $pathParts = @()
     if ($userPath) { $pathParts = @($userPath -split ";" | Where-Object { $_ }) }
@@ -82,6 +85,7 @@ try {
     Write-Host ""; Write-Host "Louis installed and verified." -ForegroundColor Green
     Write-Host "Application: $appRoot"
     Write-Host "Launcher:    $launcher"
+    Write-Host "Key setup:   $setupLauncher"
     Write-Host "PATH:        Added to your Windows user PATH."
     Write-Host "You can now type 'louis' from any folder. Open a new terminal if this is an existing PowerShell window." -ForegroundColor Cyan
     Write-Host "Your .env settings are kept when you rerun this installer to update Louis."
