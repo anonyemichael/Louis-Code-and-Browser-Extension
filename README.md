@@ -79,7 +79,7 @@ The installer downloads the latest Louis source directly from GitHub, checks for
 %LOCALAPPDATA%\Louis
 ```
 
-It also creates a `louis` launcher and adds its folder to your **Windows user PATH**, so `louis` works from any directory in PowerShell or Command Prompt. No permanent execution-policy change is made. Open a new terminal after installation so other applications receive the updated PATH.
+It also creates `louis` and `louis-setup` commands and adds their folder to your **Windows user PATH**, so both work from any directory in PowerShell or Command Prompt. No permanent execution-policy change is made. Open a new terminal after installation so other applications receive the updated PATH.
 
 To update Louis later, paste the same one-line command again. Your existing `.env` configuration and virtual environment are retained.
 
@@ -109,7 +109,9 @@ The installer adds `~/.local/bin` to `~/.bashrc` automatically; opening a new te
 
 The Windows installer downloads the latest source directly (Git is not required), installs into `%LOCALAPPDATA%\\Louis`, creates an isolated `.venv`, installs the core Python dependencies, prompts for provider keys, and registers a launcher in the Windows user PATH. The Kali/Debian installer uses the cloned project directory and creates a user-level launcher.
 
-During setup, **Louis Quick Connect** accepts pasted provider keys in hidden terminal inputs, checks Ollama Cloud and OpenRouter authentication, and displays a **Key accepted** or **Not verified** result. The check confirms authentication only—it does not test model availability, inference, account credits, or billing. Optional search credentials can be skipped.
+During setup, **Louis Quick Connect** accepts pasted provider keys in hidden, paste-enabled terminal inputs. In Windows Terminal, use **Ctrl+Shift+V** or right-click to paste; in other terminals, use that terminal's paste shortcut. The redesigned setup screen separates each provider, explains what Enter does, and shows connection results without revealing the key. The check confirms authentication only—it does not test model availability, inference, account credits, or billing. Optional search credentials can be skipped.
+
+**Add or replace keys later:** open a new terminal and run `louis-setup` from any folder. This reopens Quick Connect without reinstalling Louis. Paste a replacement key at the relevant provider prompt, then press Enter. To keep an existing key, leave the field empty and press Enter. Keys are stored in the local `.env` file; never paste them into chat or commit that file.
 
 The browser extension is **not silently installed**. You must load it yourself in your browser; see [Browser extension setup](#browser-extension-setup).
 
@@ -209,7 +211,7 @@ Read the visible page content in the active tab.
 
 ### Update
 
-**Windows:** Run the same one-line PowerShell command from the [Windows installation section](#windows). It downloads the latest version and keeps your existing `.env` configuration.
+**Windows:** Run the same one-line PowerShell command from the [Windows installation section](#windows). It downloads the latest version and keeps your existing `.env` configuration. To change keys only, run `louis-setup`.
 
 **Kali Linux / Debian:** From the cloned repository, run:
 
@@ -218,7 +220,7 @@ git pull
 bash setup_kali.sh
 ```
 
-The setup prompts let you recheck existing provider keys or enter replacements. Back up your local `.env` file before making manual configuration changes.
+The setup prompts let you recheck existing provider keys or enter replacements. After installation, run `louis-setup` to reopen the key wizard without reinstalling. Back up your local `.env` file before making manual configuration changes.
 
 ### Uninstall
 
