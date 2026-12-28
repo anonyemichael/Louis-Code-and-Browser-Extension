@@ -131,18 +131,18 @@ At the provider-key prompts, paste a key into the hidden input. Louis checks Oll
 
 ### Default model assignments
 
-The installer writes these initial hosted-model assignments:
+**Free-first routing:** when an OpenRouter key is configured, Louis starts with role-specific OpenRouter free-model fallback chains. The chains contain only models marked `:free`; no paid model is appended. If that route is unavailable, Louis can try the configured Ollama provider. Without an OpenRouter key, Louis starts with Ollama.
 
-| Role | Default model |
+| Role | Automatic route |
 | --- | --- |
-| Coding | `qwen3-coder:480b-cloud` |
-| Planning | `deepseek-v4.1-flash:1214-cloud` |
-| General | `deepseek-v4.1-flash:1214-cloud` |
-| Vision | `deepseek-v4.1-flash:1214-cloud` |
+| Coding | OpenRouter free coding chain |
+| Planning | OpenRouter free reasoning chain |
+| General | OpenRouter free general chain |
+| Vision | OpenRouter free vision chain |
 
-These are provider model identifiers, not local model downloads. Availability and usage limits can change. Check the [Ollama model library](https://ollama.com/library) and your provider account before relying on a model.
+Free-model availability and rate limits can change. See the [OpenRouter model catalogue](https://openrouter.ai/models) and [fallback documentation](https://openrouter.ai/docs/guides/routing/model-fallbacks).
 
-You can change the model variables in `.env` or use `/model` inside Louis to choose a model. Use `/auto` to return to automatic routing.
+Use `/model` to choose a model manually and `/auto` to restore automatic routing.
 
 ### Protect your credentials
 
@@ -238,6 +238,7 @@ Keep a secure copy of any configuration you want to retain before deleting the p
 - **`louis: command not found` (Linux):** Open a new Bash terminal so the installer-added `~/.local/bin` PATH entry is loaded. If you use another shell, add `export PATH="$HOME/.local/bin:$PATH"` to that shell's startup file.
 - **Python version error:** Install Python 3.10 or newer, then rerun the setup script. On Windows, ensure `winget` is available if you want the installer to install Python automatically.
 - **Virtual environment or pip error:** On Debian/Kali, ensure `python3-venv` and `python3-pip` are installed.
+- **OpenRouter says “Missing Authentication header”:** Run `louis-setup`, re-enter the OpenRouter key without the word `Bearer`, and restart Louis. Both `OPENROUTER_API_KEYS` and legacy `OPENROUTER_API_KEY` are supported.
 - **No model response:** Check that at least one provider key is configured in `.env`, that the key is valid, and that the selected model is available to your account.
 - **Browser does not connect:** Confirm Louis is running, start `/browser`, check that the extension is enabled, and verify that the local bridge port is not being blocked.
 - **Search provider unavailable:** Search integrations are optional. Check the corresponding key and provider account limits.
