@@ -74,8 +74,12 @@ _load_dotenv()
 # ── Configuration defaults ────────────────────────────────────────────────────
 OPTIONAL_BROWSER_PACKAGES = ("browser_use", "playwright", "langchain_openai")
 PIP_PACKAGES              = ("browser-use", "playwright", "langchain-openai")
-DEFAULT_MODEL             = "qwen3-coder:480b-cloud"
-DEFAULT_BASE_URL          = "https://ollama.com"
+_HAS_OPENROUTER_KEY = bool(
+    os.environ.get("OPENROUTER_API_KEYS", "").strip()
+    or os.environ.get("OPENROUTER_API_KEY", "").strip()
+)
+DEFAULT_MODEL             = "openrouter/free" if _HAS_OPENROUTER_KEY else "qwen3-coder:480b-cloud"
+DEFAULT_BASE_URL          = "https://openrouter.ai/api/v1" if _HAS_OPENROUTER_KEY else "https://ollama.com"
 SESSIONS_DIR              = Path(".louis_sessions")
 MAX_TITLE_LEN             = 60
 
@@ -147,11 +151,12 @@ OLLAMA_MODEL_CATALOG = [
     ("gemma3:4b",               "Gemma 3 4B",            "Lightweight, fast"),
 ]
 # ── Multi-agent model routing ─────────────────────────────────────────────────
+_AUTO_MODEL_DEFAULT = "openrouter/free" if _HAS_OPENROUTER_KEY else "qwen3-coder:480b-cloud"
 AGENT_MODELS = {
-    "coder":   os.environ.get("CODER_MODEL",   "qwen3-coder:480b-cloud"),
-    "planner": os.environ.get("PLANNER_MODEL",  "deepseek-v4.1-flash:1214-cloud"),
-    "general": os.environ.get("GENERAL_MODEL",  "deepseek-v4.1-flash:1214-cloud"),
-    "vision":  os.environ.get("VISION_MODEL",   "deepseek-v4.1-flash:1214-cloud"),
+    "coder":   os.environ.get("CODER_MODEL",   _AUTO_MODEL_DEFAULT),
+    "planner": os.environ.get("PLANNER_MODEL", _AUTO_MODEL_DEFAULT),
+    "general": os.environ.get("GENERAL_MODEL", _AUTO_MODEL_DEFAULT),
+    "vision":  os.environ.get("VISION_MODEL",  _AUTO_MODEL_DEFAULT),
 }
 
 AGENT_ROLES = {
@@ -884,14 +889,24 @@ def get_env_value(name: str) -> str | None:
 class KeyRing:
     """Rotate through multiple API keys. On rate-limit, advance to the next key."""
 
+    @staticmethod
+    def _clean_key(value: str) -> str:
+        value = value.strip().strip("'\\\"")
+        if value.lower().startswith("bearer "):
+            value = value[7:].strip()
+        return value
+
     def __init__(self, env_name: str, legacy_env: str | None = None):
         raw = get_env_value(env_name) or ""
-        keys = [k.strip() for k in raw.split(",") if k.strip()]
-        # Also check the legacy single-key env var
+        keys = [self._clean_key(k) for k in raw.split(",")]
+        keys = [k for k in keys if k]
+        # Also check the legacy single-key env var.
         if not keys and legacy_env:
             single = get_env_value(legacy_env)
             if single:
-                keys = [single.strip()]
+                cleaned = self._clean_key(single)
+                if cleaned:
+                    keys = [cleaned]
         self.keys: list[str] = keys
         self._index: int = 0
 
@@ -969,10 +984,13 @@ def _send_openrouter(messages: list[dict], model: str | list[str],
                      api_key: str, temperature: float) -> str:
     """Send a chat request to OpenRouter, supporting server-side fallback routing."""
     url     = OPENROUTER_BASE_URL.rstrip("/") + "/chat/completions"
+    clean_key = KeyRing._clean_key(api_key or "")
+    if not clean_key:
+        raise SetupFault("OpenRouter key is empty. Run louis-setup and add a valid OpenRouter key.")
     headers = {
         "Content-Type":  "application/json",
-        "Authorization": f"Bearer {api_key}",
-        "HTTP-Referer":  "https://github.com/local/louis-cli",
+        "Authorization": f"Bearer {clean_key}",
+        "HTTP-Referer":  "https://github.com/anonyemichael/Louis-Code-and-Browser-Extension",
         "X-Title":       "Louis CLI",
     }
     payload = {"messages": messages, "temperature": temperature, "max_tokens": 4096}
@@ -1043,75 +1061,55 @@ def _try_with_key_rotation(send_fn, key_ring: KeyRing, provider_name: str,
 
 def send_chat(messages: list[dict], model: str, base_url: str,
               temperature: float = 0.2, role: str = "general") -> tuple[str, str]:
-    """
-    Send chat with full key rotation + provider fallback.
-    Returns (answer_text, provider_label).
-
-    Flow:
-      1. Try all Ollama keys
-      2. If all fail with retryable errors, try all OpenRouter keys
-      3. If everything fails, raise SetupFault
-    """
+    """Use OpenRouter's free-only model chain first when configured, then Ollama."""
     is_or = _is_openrouter_endpoint(base_url)
-
-    role_to_chain = {
-        "coder":   "coding",
-        "planner": "planner",
-        "general": "general",
-        "vision":  "vision",
-    }
+    role_to_chain = {"coder": "coding", "planner": "planner", "general": "general", "vision": "vision"}
     chain_key = role_to_chain.get(role, "general")
     fallback_chain = OPENROUTER_FALLBACK_CHAINS.get(chain_key, [OPENROUTER_DEFAULT_MODEL])
+    auto_model = model in AGENT_MODELS.values() or model == OPENROUTER_DEFAULT_MODEL
+    prefer_openrouter = bool(_openrouter_keys.keys) and (is_or or auto_model)
+    openrouter_attempted = False
 
-    # -- Direct OpenRouter request (user chose OR via /model) --
-    if is_or:
-        try:
-            # If model matches the default for this role, we assume auto-routing is enabled
-            # and pass the full fallback chain array natively to OpenRouter to load-balance!
-            actual_model = fallback_chain if model in AGENT_MODELS.values() else model
-            answer = _try_with_key_rotation(
-                lambda api_key, **kw: _send_openrouter(
-                    messages, actual_model, api_key, temperature),
-                _openrouter_keys, "OpenRouter",
-            )
-            return answer, "OpenRouter Auto-Fallback" if isinstance(actual_model, list) else model
-        except ProviderError as exc:
-            raise SetupFault(f"[!] OpenRouter error: {exc}") from exc
-
-    # -- Ollama with key rotation --
-    try:
+    def try_openrouter() -> tuple[str, str]:
+        nonlocal openrouter_attempted
+        openrouter_attempted = True
         answer = _try_with_key_rotation(
-            lambda api_key, **kw: _send_ollama(
-                messages, model, base_url, api_key, temperature),
-            _ollama_keys, "Ollama",
-        )
-        return answer, model
-    except (ProviderError, SetupFault) as ollama_exc:
-        ollama_status = getattr(ollama_exc, 'status', None)
-        retryable = (ollama_status is None) or (ollama_status in RETRYABLE_STATUSES)
-        if not retryable:
-            raise SetupFault(f"[!] {ollama_exc}") from ollama_exc
-
-    # -- Fallback to OpenRouter (role-aware, FREE model chain) --
-    if not _openrouter_keys.keys:
-        raise SetupFault(
-            f"[!] Ollama failed and no OpenRouter keys configured.\n"
-            f"    Add OPENROUTER_API_KEYS to .env"
-        )
-
-    chain_key = role_to_chain.get(role, "general")
-    fallback_chain = OPENROUTER_FALLBACK_CHAINS.get(chain_key, [OPENROUTER_DEFAULT_MODEL])
-
-    console.print("[yellow][!] Ollama unavailable -- delegating to OpenRouter Auto-Fallback...[/yellow]")
-    try:
-        answer = _try_with_key_rotation(
-            lambda api_key, **kw: _send_openrouter(
-                messages, fallback_chain, api_key, temperature),
+            lambda api_key, **kw: _send_openrouter(messages, fallback_chain, api_key, temperature),
             _openrouter_keys, "OpenRouter",
         )
-        return answer, "OpenRouter Auto-Fallback"
-    except ProviderError as exc:
-        raise SetupFault(f"[!] OpenRouter fallback failed: {exc}") from exc
+        return answer, "OpenRouter Free · " + role
+
+    if prefer_openrouter:
+        try:
+            return try_openrouter()
+        except (ProviderError, SetupFault) as exc:
+            if is_or:
+                raise SetupFault(f"[!] OpenRouter request failed: {exc}") from exc
+            console.print("[yellow][!] Free-model route unavailable; checking Ollama...[/yellow]")
+
+    # Keep the selected Ollama route available as a fallback.
+    if _ollama_keys.keys or not prefer_openrouter:
+        try:
+            answer = _try_with_key_rotation(
+                lambda api_key, **kw: _send_ollama(messages, model, base_url, api_key, temperature),
+                _ollama_keys, "Ollama",
+            )
+            return answer, model
+        except (ProviderError, SetupFault) as exc:
+            status = getattr(exc, "status", None)
+            if status is not None and status not in RETRYABLE_STATUSES:
+                raise SetupFault(f"[!] {exc}") from exc
+            if not _openrouter_keys.keys or openrouter_attempted:
+                raise SetupFault(f"[!] Ollama request failed: {exc}") from exc
+
+    if _openrouter_keys.keys and not openrouter_attempted:
+        console.print("[yellow][!] Ollama unavailable — trying free OpenRouter models...[/yellow]")
+        try:
+            return try_openrouter()
+        except (ProviderError, SetupFault) as exc:
+            raise SetupFault(f"[!] Free OpenRouter route failed: {exc}") from exc
+
+    raise SetupFault("[!] No usable provider is configured. Run louis-setup and add a valid provider key.")
 
 
 # ── Terminal UI ───────────────────────────────────────────────────────────────
@@ -1138,27 +1136,40 @@ TOOL_VERBS = {
 }
 
 def print_banner(args: argparse.Namespace, session: dict[str, Any]) -> None:
-    provider = "OpenRouter" if _is_openrouter_endpoint(args.base_url) else "Ollama"
-    body = Text()
-    body.append("Louis",  style="bold cyan")
-    body.append("  -  local automation & cybersecurity agent\n", style="grey70")
-    body.append("Endpoint ", style="grey50"); body.append(f"{args.base_url}\n", style="white")
-    body.append("Session  ", style="grey50"); body.append(f"{session['id']}\n", style="yellow")
-    body.append("Keys     ", style="grey50")
-    body.append(f"Ollama({len(_ollama_keys)}) ", style="cyan")
-    body.append(f"OpenRouter({len(_openrouter_keys)})\n", style="green")
-    body.append("\n", style="grey50")
-    body.append("Multi-Agent Routing\n", style="bold")
-    body.append(f"  >>> coder:   ", style="green");  body.append(f"{AGENT_MODELS['coder']}\n",   style="magenta")
-    body.append(f"  [?] planner: ", style="yellow"); body.append(f"{AGENT_MODELS['planner']}\n", style="magenta")
-    body.append(f"  ... general: ", style="cyan");   body.append(f"{AGENT_MODELS['general']}\n",   style="magenta")
-    body.append(f"  [O] vision:  ", style="blue");   body.append(f"{AGENT_MODELS['vision']}",    style="magenta")
-    console.print(Panel(body, box=box.ROUNDED, border_style="cyan", padding=(1, 2)))
-    console.print(
-        "[grey70]Commands:[/grey70] "
-        "[cyan]/exit[/cyan] [cyan]/clear[/cyan] [cyan]/model[/cyan] [cyan]/auto[/cyan] "
-        "[cyan]/agents[/cyan] [cyan]/history[/cyan] [cyan]/browser[/cyan] [cyan]/help[/cyan]\n"
-    )
+    is_free_route = _is_openrouter_endpoint(args.base_url)
+    top = Text()
+    top.append("LOUIS", style="bold bright_cyan")
+    top.append("  /  LOCAL AI WORKSPACE", style="bold white")
+    top.append("\n")
+    top.append("Automation  ·  Coding  ·  Research  ·  Browser tools", style="grey70")
+    top.append("\n\n")
+    top.append("ROUTING  ", style="bold grey70")
+    top.append("OPENROUTER · FREE FIRST" if is_free_route else "OLLAMA", style="bold green" if is_free_route else "bold cyan")
+    top.append("     SESSION  ", style="bold grey70")
+    top.append(session["id"], style="yellow")
+    top.append("\n")
+    top.append("KEYS      ", style="bold grey70")
+    top.append(f"OpenRouter {len(_openrouter_keys)}", style="green" if _openrouter_keys.keys else "grey50")
+    top.append("   ")
+    top.append(f"Ollama {len(_ollama_keys)}", style="cyan" if _ollama_keys.keys else "grey50")
+    console.print()
+    console.print(Panel(
+        top, box=box.ROUNDED, border_style="bright_cyan", padding=(1, 3),
+        title="[bold bright_cyan] LOUIS [/bold bright_cyan]",
+        subtitle="[dim]Free-only model chains · local tools · optional browser bridge[/dim]",
+    ))
+    agents = Table(box=box.SIMPLE_HEAVY, show_header=True, header_style="bold bright_white",
+                   border_style="grey35", expand=True, padding=(0, 1))
+    agents.add_column("AGENT", style="bold cyan", width=12)
+    agents.add_column("MODEL", style="magenta")
+    agents.add_column("ROLE", style="grey70")
+    agents.add_row("CODER", AGENT_MODELS["coder"], "Code and debugging")
+    agents.add_row("PLANNER", AGENT_MODELS["planner"], "Reasoning and planning")
+    agents.add_row("GENERAL", AGENT_MODELS["general"], "Everyday requests")
+    agents.add_row("VISION", AGENT_MODELS["vision"], "Images and screenshots")
+    console.print(agents)
+    console.print("[dim]/help commands   /model choose model   /auto auto-route   /history sessions   /browser bridge   /exit quit[/dim]")
+    console.print(Rule(style="grey30"))
 
 def print_tool_call(tool_name: str, tool_args: dict[str, Any]) -> None:
     verb   = TOOL_VERBS.get(tool_name, f"Calling {tool_name}")
@@ -1674,7 +1685,7 @@ def interactive_session(args: argparse.Namespace) -> int:
         try:
             cwd       = Path.cwd().resolve()
             user_text = console.input(
-                f"[bold cyan]louis[/bold cyan] [grey50]{cwd.name}[/grey50] [bold cyan]>[/bold cyan] "
+                f"[bold bright_cyan]louis[/bold bright_cyan] [dim]{cwd.name}[/dim] [bold white]›[/bold white] "
             ).strip()
         except (EOFError, KeyboardInterrupt):
             console.print()
@@ -1842,8 +1853,8 @@ def main() -> int:
         description="Louis -- local automation & cybersecurity agent CLI."
     )
     parser.add_argument("goal",           nargs="*",  help="One-shot request. Omit for interactive mode.")
-    parser.add_argument("--model",        default=get_env_value("OLLAMA_MODEL")    or DEFAULT_MODEL)
-    parser.add_argument("--base-url",     default=get_env_value("OLLAMA_BASE_URL") or DEFAULT_BASE_URL)
+    parser.add_argument("--model",        default=get_env_value("LOUIS_MODEL") or get_env_value("OLLAMA_MODEL") or DEFAULT_MODEL)
+    parser.add_argument("--base-url",     default=get_env_value("LOUIS_BASE_URL") or get_env_value("OLLAMA_BASE_URL") or DEFAULT_BASE_URL)
     parser.add_argument("--temperature",  type=float, default=0.2)
     parser.add_argument("--api-key-env",  default="OLLAMA_API_KEY")
     parser.add_argument("--install-deps", action="store_true")
