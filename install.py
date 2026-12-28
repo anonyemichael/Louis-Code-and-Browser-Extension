@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Fast, interactive Louis installer with API-key verification (Python 3.10+)."""
-import getpass
 import os
 from pathlib import Path
 import subprocess
@@ -79,7 +78,6 @@ def configure():
     results = Table(box=box.SIMPLE, show_header=True, header_style="bold")
     results.add_column("Provider", style="white")
     results.add_column("Connection status")
-    tested_any = False
 
     for env_name, provider, legacy_name in [
         ("OLLAMA_API_KEYS", "Ollama Cloud", "OLLAMA_API_KEY"),
@@ -105,7 +103,6 @@ def configure():
         for index, key in enumerate(keys, start=1):
             with console.status("[cyan]Checking " + provider + " key " + str(index) + "...[/cyan]", spinner="dots"):
                 ok, message = test_api_key(provider, key)
-            tested_any = True
             if ok:
                 valid.append(key)
                 statuses.append("key " + str(index) + ": valid")
