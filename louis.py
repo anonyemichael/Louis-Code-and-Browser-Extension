@@ -1149,7 +1149,9 @@ TOOL_VERBS = {
 }
 
 def print_banner(args: argparse.Namespace, session: dict[str, Any]) -> None:
-    is_free_route = _is_openrouter_endpoint(args.base_url)
+    is_free_route = bool(_openrouter_keys.keys) and (
+        _is_openrouter_endpoint(args.base_url) or args.model == DEFAULT_MODEL
+    )
     top = Text()
     top.append("LOUIS", style="bold bright_cyan")
     top.append("  /  LOCAL AI WORKSPACE", style="bold white")
