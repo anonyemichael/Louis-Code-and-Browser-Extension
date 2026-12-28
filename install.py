@@ -62,18 +62,31 @@ def configure():
     from rich.console import Console
     from rich.panel import Panel
     from rich.table import Table
-    from rich.prompt import Prompt
+    from prompt_toolkit import prompt as terminal_prompt
 
     console = Console()
+
+    def ask_secret(label, default=""):
+        """Hidden input with terminal paste support (Windows Terminal: Ctrl+Shift+V)."""
+        try:
+            return terminal_prompt(label + ": ", is_password=True, default=default).strip()
+        except (EOFError, KeyboardInterrupt):
+            raise
+        except Exception:
+            import getpass
+            return getpass.getpass(label + ": ").strip()
     values = read_env()
     console.print()
     console.print(Panel.fit(
-        "[bold bright_cyan]LOUIS  /  QUICK CONNECT[/bold bright_cyan]\n"
-        "[white]Paste your provider key. Louis checks it immediately and never displays it.[/white]\n"
-        "[dim]Keys are saved locally in your private .env file. Press Enter to keep an existing key or skip.[/dim]",
+        "[bold bright_cyan]LOUIS[/bold bright_cyan]  [bold white]QUICK CONNECT[/bold white]\n"
+        "[white]Connect your AI providers[/white]\n"
+        "[dim]Keys stay on this device in .env. They are hidden while you type or paste.[/dim]",
         border_style="bright_cyan",
-        padding=(1, 2),
+        padding=(1, 3),
+        title="[bold]SETUP[/bold]",
     ))
+    console.print("[dim]Paste tip: Windows Terminal uses Ctrl+Shift+V (or right-click). "
+                  "In other terminals, use that terminal's Paste command.[/dim]")
 
     results = Table(box=box.SIMPLE, show_header=True, header_style="bold")
     results.add_column("Provider", style="white")
@@ -85,10 +98,15 @@ def configure():
     ]:
         old_value = values.get(env_name) or values.get(legacy_name, "")
         console.print()
-        console.print("[bold]" + provider + "[/bold]")
-        console.print("[dim]Paste one key, or comma-separate multiple keys for rotation.[/dim]")
+        console.print(Panel(
+            "[bold]" + provider + "[/bold]\n"
+            "[dim]Paste one key. For key rotation, separate keys with commas.\n"
+            "Press Enter to keep the saved key, or leave blank to skip.[/dim]",
+            border_style="grey50",
+            padding=(0, 2),
+        ))
         try:
-            entered = Prompt.ask("  API key", password=True, default="").strip()
+            entered = ask_secret("  API key", default="")
         except (EOFError, KeyboardInterrupt):
             console.print("\n[yellow]Setup cancelled at key entry.[/yellow]")
             raise SystemExit(1)
@@ -124,7 +142,10 @@ def configure():
         ("GOOGLE_CSE_ID", "Google Search engine ID"),
     ]:
         try:
-            value = Prompt.ask("  " + label, password=key.endswith("API_KEY"), default="").strip()
+            if key.endswith("API_KEY"):
+                value = ask_secret("  " + label, default="")
+            else:
+                value = terminal_prompt("  " + label + ": ", default="").strip()
         except (EOFError, KeyboardInterrupt):
             console.print("\n[yellow]Optional settings skipped.[/yellow]")
             break
@@ -178,14 +199,20 @@ def main():
     # The setup script may start this file with system Python. Install packages
     # into the app venv, then relaunch this file with that venv's interpreter
     # before importing Rich or running the interactive key wizard.
+    configure_only = "--configure-only" in sys.argv
     if "--venv-run" not in sys.argv:
         if not PY.exists():
             venv.EnvBuilder(with_pip=True).create(VENV)
-        run(PY, "-m", "pip", "install", "rich", "websockets")
-        run(PY, Path(__file__).resolve(), "--venv-run")
+        if not configure_only:
+            run(PY, "-m", "pip", "install", "rich", "websockets", "prompt-toolkit")
+        run(PY, Path(__file__).resolve(), "--venv-run",
+            *(["--configure-only"] if configure_only else []))
         return
 
     configure()
+    if configure_only:
+        print("Provider settings updated. Start Louis with: louis")
+        return
     if WINDOWS:
         print("Windows launcher is registered by setup_windows.ps1.")
     else:
@@ -199,7 +226,14 @@ def main():
             encoding="utf-8",
         )
         wrapper.chmod(0o755)
-        print("Command installed at", wrapper, "(add ~/.local/bin to PATH if needed).")
+        setup_wrapper = bindir / "louis-setup"
+        setup_wrapper.write_text(
+            "#!/usr/bin/env bash\nexec " + shlex.quote(str(PY)) + " "
+            + shlex.quote(str(ROOT / "install.py")) + ' --venv-run --configure-only "$@"\n',
+            encoding="utf-8",
+        )
+        setup_wrapper.chmod(0o755)
+        print("Commands installed:", wrapper, "and", setup_wrapper)
     print("Core installation complete. Browser extension: load louis-chrome-extension as unpacked.")
 
 
