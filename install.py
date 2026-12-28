@@ -174,9 +174,17 @@ def configure():
 def main():
     if sys.version_info < (3, 10):
         raise SystemExit("Python 3.10 or newer is required.")
-    if not PY.exists():
-        venv.EnvBuilder(with_pip=True).create(VENV)
-    run(PY, "-m", "pip", "install", "rich", "websockets")
+
+    # The setup script may start this file with system Python. Install packages
+    # into the app venv, then relaunch this file with that venv's interpreter
+    # before importing Rich or running the interactive key wizard.
+    if "--venv-run" not in sys.argv:
+        if not PY.exists():
+            venv.EnvBuilder(with_pip=True).create(VENV)
+        run(PY, "-m", "pip", "install", "rich", "websockets")
+        run(PY, Path(__file__).resolve(), "--venv-run")
+        return
+
     configure()
     if WINDOWS:
         print("Windows launcher is registered by setup_windows.ps1.")
@@ -186,8 +194,8 @@ def main():
         import shlex
         wrapper = bindir / "louis"
         wrapper.write_text(
-            "#!/usr/bin/env bash\nexec " + shlex.quote(str(PY)) + " "
-            + shlex.quote(str(ROOT / "louis.py")) + ' "$@"\n',
+            "#!/usr/bin/env bash\\nexec " + shlex.quote(str(PY)) + " "
+            + shlex.quote(str(ROOT / "louis.py")) + ' "$@"\\n',
             encoding="utf-8",
         )
         wrapper.chmod(0o755)
