@@ -1,22 +1,56 @@
+"""Safely test Ollama Cloud credentials supplied through environment variables.
+
+Set OLLAMA_API_KEYS (comma-separated) or OLLAMA_API_KEY before running.
+Never place API credentials directly in this file.
+"""
+import os
 import requests
 
-key1 = "337f9f6fd61f404688ee08691b1fa215.rVcdFp4VyXY09sojSxFGZXlm"
-key2 = "e4eb997e22714150942d4a5ac5f29c19.ZftAGUetj2ULF5IiVlmPINU8"
+BASE_URL = "https://ollama.com"
+MODEL = os.getenv("OLLAMA_TEST_MODEL", "qwen3-coder:30b")
+KEYS = [
+    value.strip()
+    for value in (os.getenv("OLLAMA_API_KEYS") or os.getenv("OLLAMA_API_KEY") or "").split(",")
+    if value.strip()
+]
 
-for idx, key in enumerate([key1, key2]):
-    headers = {
-        "Authorization": f"Bearer {key}",
-        "Content-Type": "application/json"
-    }
-    payload = {
-        "model": "qwen3-coder:30b",
-        "messages": [{"role": "user", "content": "hi"}]
-    }
-    
-    print(f"Testing Key #{idx+1} on /api/chat...")
-    res = requests.post("https://ollama.com/api/chat", json=payload, headers=headers)
-    print(res.status_code, res.text)
-    
-    print(f"Testing Key #{idx+1} on /v1/chat/completions...")
-    res = requests.post("https://ollama.com/v1/chat/completions", json=payload, headers=headers)
-    print(res.status_code, res.text)
+
+def check_key(key, number):
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    messages = [{"role": "user", "content": "Reply with OK."}]
+
+    tests = [
+        ("/api/chat", {"model": MODEL, "messages": messages, "stream": False}),
+        ("/v1/chat/completions", {"model": MODEL, "messages": messages, "stream": False}),
+    ]
+
+    for endpoint, payload in tests:
+        print(f"Key #{number}: testing {endpoint} ...", end=" ", flush=True)
+        try:
+            response = requests.post(
+                BASE_URL + endpoint, json=payload, headers=headers, timeout=30
+            )
+            if response.ok:
+                print(f"accepted (HTTP {response.status_code})")
+            elif response.status_code in (401, 403):
+                print(f"authentication/permission rejected (HTTP {response.status_code})")
+            else:
+                print(f"request returned HTTP {response.status_code}")
+        except requests.RequestException as exc:
+            print(f"network error ({type(exc).__name__})")
+
+
+def main():
+    if not KEYS:
+        print("No Ollama key configured. Set OLLAMA_API_KEYS or OLLAMA_API_KEY.")
+        return 2
+
+    for index, key in enumerate(KEYS, start=1):
+        check_key(key, index)
+
+    print("Finished. Credentials were not printed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
