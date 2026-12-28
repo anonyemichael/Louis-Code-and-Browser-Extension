@@ -78,8 +78,9 @@ _HAS_OPENROUTER_KEY = bool(
     os.environ.get("OPENROUTER_API_KEYS", "").strip()
     or os.environ.get("OPENROUTER_API_KEY", "").strip()
 )
+OLLAMA_BASE_URL_DEFAULT  = "https://ollama.com"
 DEFAULT_MODEL             = "openrouter/free" if _HAS_OPENROUTER_KEY else "qwen3-coder:480b-cloud"
-DEFAULT_BASE_URL          = "https://openrouter.ai/api/v1" if _HAS_OPENROUTER_KEY else "https://ollama.com"
+DEFAULT_BASE_URL          = "https://openrouter.ai/api/v1" if _HAS_OPENROUTER_KEY else OLLAMA_BASE_URL_DEFAULT
 SESSIONS_DIR              = Path(".louis_sessions")
 MAX_TITLE_LEN             = 60
 
@@ -94,21 +95,25 @@ OPENROUTER_FALLBACK_CHAINS = {
         "qwen/qwen3-coder:free",
         "cohere/north-mini-code:free",
         "poolside/laguna-m.1:free",
+        "openrouter/free",
     ],
     "general": [
         "google/gemma-4-31b-it:free",
         "meta-llama/llama-3.3-70b-instruct:free",
         "nousresearch/hermes-3-llama-3.1-405b:free",
+        "openrouter/free",
     ],
     "planner": [
         "nvidia/nemotron-3-ultra-550b-a55b:free",
         "nvidia/nemotron-3-super-120b-a12b:free",
         "meta-llama/llama-3.3-70b-instruct:free",
+        "openrouter/free",
     ],
     "vision": [
         "google/gemma-4-31b-it:free",
         "nvidia/nemotron-nano-12b-v2-vl:free",
         "meta-llama/llama-3.2-90b-vision-instruct:free",
+        "openrouter/free",
     ],
 }
 
@@ -669,7 +674,7 @@ def pick_model_interactively(current_model: str, current_base_url: str) -> tuple
 
     rows = []
     for model_id, name, notes in OLLAMA_MODEL_CATALOG:
-        rows.append(("Ollama", model_id, name, notes, DEFAULT_BASE_URL))
+        rows.append(("Ollama", model_id, name, notes, OLLAMA_BASE_URL_DEFAULT))
     for model_id, name, notes in OPENROUTER_MODEL_CATALOG:
         rows.append(("OpenRouter", model_id, name, notes, OPENROUTER_BASE_URL))
 
@@ -699,10 +704,9 @@ def pick_model_interactively(current_model: str, current_base_url: str) -> tuple
 
     # OpenRouter models need the OpenRouter endpoint and key check
     if provider == "OpenRouter":
-        api_key = get_env_value(OPENROUTER_API_KEY_ENV)
+        api_key = _openrouter_keys.current
         if not api_key:
-            console.print(f"[red]OPENROUTER_API_KEY is not set. Run:[/red]")
-            console.print(f'[yellow]setx OPENROUTER_API_KEY "sk-or-..."[/yellow]')
+            console.print("[red]No OpenRouter key is configured. Run louis-setup to add one.[/red]")
             return None
         console.print(f"[green]Switched to[/green] [magenta]{model_id}[/magenta] [grey70]via OpenRouter[/grey70]")
         return model_id, base_url
@@ -1083,18 +1087,27 @@ def send_chat(messages: list[dict], model: str, base_url: str,
         try:
             return try_openrouter()
         except (ProviderError, SetupFault) as exc:
-            if is_or:
+            if is_or and not auto_model:
                 raise SetupFault(f"[!] OpenRouter request failed: {exc}") from exc
             console.print("[yellow][!] Free-model route unavailable; checking Ollama...[/yellow]")
 
-    # Keep the selected Ollama route available as a fallback.
+    # If OpenRouter was the automatic default, fall back to the real Ollama
+    # endpoint and Ollama model rather than sending an OpenRouter slug to /api/chat.
+    ollama_base_url = (
+        get_env_value("OLLAMA_BASE_URL") or OLLAMA_BASE_URL_DEFAULT
+        if is_or and auto_model else base_url
+    )
+    ollama_model = (
+        get_env_value("OLLAMA_MODEL") or "qwen3-coder:480b-cloud"
+        if is_or and auto_model else model
+    )
     if _ollama_keys.keys or not prefer_openrouter:
         try:
             answer = _try_with_key_rotation(
-                lambda api_key, **kw: _send_ollama(messages, model, base_url, api_key, temperature),
+                lambda api_key, **kw: _send_ollama(messages, ollama_model, ollama_base_url, api_key, temperature),
                 _ollama_keys, "Ollama",
             )
-            return answer, model
+            return answer, ollama_model
         except (ProviderError, SetupFault) as exc:
             status = getattr(exc, "status", None)
             if status is not None and status not in RETRYABLE_STATUSES:
@@ -1853,7 +1866,7 @@ def main() -> int:
         description="Louis -- local automation & cybersecurity agent CLI."
     )
     parser.add_argument("goal",           nargs="*",  help="One-shot request. Omit for interactive mode.")
-    parser.add_argument("--model",        default=get_env_value("LOUIS_MODEL") or get_env_value("OLLAMA_MODEL") or DEFAULT_MODEL)
+    parser.add_argument("--model",        default=get_env_value("LOUIS_MODEL") or (DEFAULT_MODEL if _HAS_OPENROUTER_KEY else get_env_value("OLLAMA_MODEL") or DEFAULT_MODEL))
     parser.add_argument("--base-url",     default=get_env_value("LOUIS_BASE_URL") or get_env_value("OLLAMA_BASE_URL") or DEFAULT_BASE_URL)
     parser.add_argument("--temperature",  type=float, default=0.2)
     parser.add_argument("--api-key-env",  default="OLLAMA_API_KEY")
