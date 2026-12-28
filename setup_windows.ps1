@@ -20,7 +20,9 @@ if (!$Python) {
     Write-Host "Installing Python 3.12 for the current user..."
     winget install --id Python.Python.3.12 --exact --scope user --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0) { throw "Python installation failed." }
-    $env:Path = [Environment]::GetEnvironmentVariable("Path","User") + ";" + [Environment]::GetEnvironmentVariable("Path","Machine")
+    $userPath = [Environment]::GetEnvironmentVariable("Path","User")
+    $machinePath = [Environment]::GetEnvironmentVariable("Path","Machine")
+    $env:Path = (@($userPath, $machinePath) | Where-Object { $_ }) -join ";"
     $Python = Find-LouisPython
     if (!$Python) { throw "Python installed but not detected. Open a new PowerShell window and rerun setup." }
 }
