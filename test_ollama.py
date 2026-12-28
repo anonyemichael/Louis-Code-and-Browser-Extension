@@ -6,6 +6,22 @@ Never place API credentials directly in this file.
 import os
 import requests
 
+def load_local_env():
+    """Read this repository's .env without adding a dotenv dependency."""
+    env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.isfile(env_file):
+        return
+    with open(env_file, encoding="utf-8") as handle:
+        for raw_line in handle:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            name, value = line.split("=", 1)
+            os.environ.setdefault(name.strip(), value.strip().strip("\\"'"))
+
+
+load_local_env()
+
 BASE_URL = "https://ollama.com"
 MODEL = os.getenv("OLLAMA_TEST_MODEL", "qwen3-coder:30b")
 KEYS = [
