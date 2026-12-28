@@ -42,7 +42,15 @@ def configure():
         "VISION_MODEL": "deepseek-v4.1-flash:1214-cloud",
         "LOUIS_WS_PORT": "7865",
     }.items():
-        values.setdefault(key, value)
+        old_defaults = {
+            "OLLAMA_MODEL": {"qwen3-coder:480b"},
+            "CODER_MODEL": {"qwen3-coder:480b"},
+            "PLANNER_MODEL": {"nemotron-3-super"},
+            "GENERAL_MODEL": {"gemma4:31b"},
+            "VISION_MODEL": {"meta-llama/llama-3.2-11b-vision-instruct:free"},
+        }
+        if key not in values or values[key] in old_defaults.get(key, set()):
+            values[key] = value
     fd = os.open(ENV, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         for key, value in values.items():
