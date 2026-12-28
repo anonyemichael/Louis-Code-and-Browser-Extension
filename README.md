@@ -53,11 +53,11 @@ The default WebSocket port is `7865`. Keep the bridge local and do not forward o
 ## Requirements
 
 - Windows 10/11 or a compatible Linux distribution.
-- Git installed and available in your terminal.
+- Git is needed for the Kali/Debian clone-and-update workflow; it is **not required** by the Windows one-command installer.
 - Python **3.10 or newer**.
 - Internet access for installation and hosted model/API use.
 - A supported Chromium-based browser if you want browser automation.
-- At least one supported model-provider API key for hosted AI inference.
+- A supported model-provider API key for hosted AI inference. You can install Louis first and add a key later; hosted AI requests will not work until a valid provider key is configured.
 
 The Windows setup script can install Python 3.12 through `winget` if a suitable Python version is not detected. The Linux setup script can install Python and virtual-environment support through `apt` on Debian-based systems. These system package steps may request administrator privileges.
 
@@ -73,7 +73,7 @@ Open PowerShell (it is fine if it starts in `C:\Windows\System32`) and paste thi
 irm https://raw.githubusercontent.com/anonyemichael/Louis-Code-and-Browser-Extension/main/setup_windows.ps1 | iex
 ```
 
-The installer automatically downloads Louis, installs Python if needed, installs dependencies, asks for API keys, and places the application in:
+The installer downloads the latest Louis source directly from GitHub, checks for Python 3.10+, installs Python 3.12 through `winget` if needed, creates an isolated environment, installs dependencies, and opens the API-key setup screen. It places the application in:
 
 ```text
 %LOCALAPPDATA%\Louis
@@ -109,7 +109,7 @@ The installer adds `~/.local/bin` to `~/.bashrc` automatically; opening a new te
 
 The Windows installer downloads the latest source directly (Git is not required), installs into `%LOCALAPPDATA%\\Louis`, creates an isolated `.venv`, installs the core Python dependencies, prompts for provider keys, and registers a launcher in the Windows user PATH. The Kali/Debian installer uses the cloned project directory and creates a user-level launcher.
 
-During setup, a compact **Louis Quick Connect** terminal screen accepts pasted provider keys without echoing them, tests Ollama Cloud and OpenRouter authentication with short-timeout checks, and shows a clear Key Accepted / Not Verified result. Only verified keys are added; existing saved keys are retained if a newly entered key fails. Optional search keys can be skipped.
+During setup, **Louis Quick Connect** accepts pasted provider keys in hidden terminal inputs, checks Ollama Cloud and OpenRouter authentication, and displays a **Key accepted** or **Not verified** result. The check confirms authentication only—it does not test model availability, inference, account credits, or billing. Optional search credentials can be skipped.
 
 The browser extension is **not silently installed**. You must load it yourself in your browser; see [Browser extension setup](#browser-extension-setup).
 
@@ -125,7 +125,7 @@ During installation, Louis prompts for the following values:
 | `GOOGLE_API_KEY` | Google Custom Search API key | Optional |
 | `GOOGLE_CSE_ID` | Google Programmable Search Engine ID; used with the Google API key | Optional |
 
-Press **Enter** at a prompt to keep an existing value or leave an optional value unset. You can edit the generated `.env` file later.
+At the provider-key prompts, paste a key into the hidden input. Louis checks Ollama Cloud and OpenRouter authentication using a short timeout; it does not print the key. You can paste comma-separated keys for rotation. Only keys that pass the authentication check are saved. If none pass, an existing saved value is left unchanged. Press **Enter** to reuse and recheck an existing provider key, or skip when no saved key exists. Optional search credentials are saved when entered but are not verified by this setup screen. You can edit the generated `.env` file later.
 
 ### Default model assignments
 
@@ -209,18 +209,16 @@ Read the visible page content in the active tab.
 
 ### Update
 
-Open a terminal in the cloned repository:
+**Windows:** Run the same one-line PowerShell command from the [Windows installation section](#windows). It downloads the latest version and keeps your existing `.env` configuration.
+
+**Kali Linux / Debian:** From the cloned repository, run:
 
 ```bash
 git pull
+bash setup_kali.sh
 ```
 
-Then rerun the platform setup script:
-
-- **Windows:** `./setup_windows.ps1` in PowerShell.
-- **Linux:** `bash setup_kali.sh`.
-
-The installer keeps existing API key values when you press Enter at the prompts. Back up your local `.env` file before making manual configuration changes.
+The setup prompts let you recheck existing provider keys or enter replacements. Back up your local `.env` file before making manual configuration changes.
 
 ### Uninstall
 
@@ -236,7 +234,7 @@ Keep a secure copy of any configuration you want to retain before deleting the p
 
 - **`louis` is not recognized (Windows):** Open a new terminal after installation. Confirm `%LOCALAPPDATA%\\Louis\\bin` is present in your Windows user PATH and that `louis.cmd` exists there.
 - **`louis: command not found` (Linux):** Open a new Bash terminal so the installer-added `~/.local/bin` PATH entry is loaded. If you use another shell, add `export PATH="$HOME/.local/bin:$PATH"` to that shell's startup file.
-- **Python version error:** Install Python 3.10 or newer, then rerun the setup script.
+- **Python version error:** Install Python 3.10 or newer, then rerun the setup script. On Windows, ensure `winget` is available if you want the installer to install Python automatically.
 - **Virtual environment or pip error:** On Debian/Kali, ensure `python3-venv` and `python3-pip` are installed.
 - **No model response:** Check that at least one provider key is configured in `.env`, that the key is valid, and that the selected model is available to your account.
 - **Browser does not connect:** Confirm Louis is running, start `/browser`, check that the extension is enabled, and verify that the local bridge port is not being blocked.
