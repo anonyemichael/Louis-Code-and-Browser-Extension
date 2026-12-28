@@ -65,41 +65,48 @@ The Windows setup script can install Python 3.12 through `winget` if a suitable 
 
 ### Windows
 
-Open **PowerShell** and run:
+Open **PowerShell** in any folder (even `C:\\Windows\\System32`) and paste this entire block. It always clones into your Windows user folder, never into the current protected/system directory:
 
 ```powershell
-git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git
-cd Louis-Code-and-Browser-Extension
-.\setup_windows.ps1
+$ErrorActionPreference = "Stop"
+$repo = Join-Path $HOME "Louis-Code-and-Browser-Extension"
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "Git is missing. Install Git for Windows, reopen PowerShell, and paste this block again." }
+if (-not (Test-Path (Join-Path $repo ".git"))) {
+    if (Test-Path $repo) { throw "The folder $repo already exists but is not a Git repository. Rename or remove that folder, then rerun this block." }
+    git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git $repo
+    if ($LASTEXITCODE -ne 0) { throw "Git clone failed. Fix the Git/network error and rerun this block." }
+}
+Set-Location $repo
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+& .\\setup_windows.ps1
+if ($LASTEXITCODE -ne 0) { throw "Louis setup failed. Read the error above; your project files are in $repo." }
 ```
 
-Close and reopen PowerShell, then start Louis:
+The execution-policy change applies only to this PowerShell window. It does not change your permanent Windows security policy. After setup completes, close and reopen PowerShell, then start Louis:
 
 ```powershell
 louis
 ```
 
-The setup script installs the Python environment and registers a `louis` function in your PowerShell profile. Keep the cloned project folder in its current location because the command points to that folder.
+The setup script installs the Python environment and registers a `louis` function in your PowerShell profile. The project is stored at `$HOME\\Louis-Code-and-Browser-Extension`; do not move or delete that folder while using the command.
 
 If PowerShell reports that script execution is blocked, inspect the script and follow your device administrator's approved execution policy. Do not blindly bypass organizational security settings.
 
 ### Kali Linux / Debian
 
-Open a terminal and run:
+Open a terminal in any directory and paste this block. It clones into your home folder and configures the `louis` command for future Bash terminals:
 
 ```bash
-git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git
-cd Louis-Code-and-Browser-Extension
+repo="$HOME/Louis-Code-and-Browser-Extension"
+if [ ! -d "$repo/.git" ]; then
+  if [ -e "$repo" ]; then echo "Folder already exists and is not a Git repository: $repo"; exit 1; fi
+  git clone https://github.com/anonyemichael/Louis-Code-and-Browser-Extension.git "$repo" || exit 1
+fi
+cd "$repo" || exit 1
 bash setup_kali.sh
 ```
 
-Add the user-level command directory to your PATH for the current terminal:
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Then launch Louis:
+Open a new terminal, then launch Louis:
 
 ```bash
 louis
@@ -111,12 +118,13 @@ To keep the PATH change after restarting the terminal, add the export line to yo
 
 The setup process:
 
-1. Checks for a supported Python version and, where possible, offers to install it.
-2. Creates a project-local `.venv` virtual environment.
-3. Installs the core Python dependencies (`rich` and `websockets`).
-4. Prompts for provider and optional search API keys using hidden input.
-5. Writes configuration to a local `.env` file.
-6. Registers the `louis` command for your user.
+1. Clones the project into your home folder (using the copy-and-paste setup block above).
+2. Checks for a supported Python version and installs it where the platform setup supports that.
+3. Creates a project-local `.venv` virtual environment.
+4. Installs the core Python dependencies (`rich` and `websockets`).
+5. Prompts for provider and optional search API keys using hidden input.
+6. Writes configuration to a local `.env` file.
+7. Registers the `louis` command for your user.
 
 The browser extension is **not silently installed**. You must load it yourself in your browser; see [Browser extension setup](#browser-extension-setup).
 
@@ -240,7 +248,7 @@ Keep a secure copy of any configuration you want to retain before deleting the p
 ## Troubleshooting
 
 - **`louis` is not recognized (Windows):** Close and reopen PowerShell after setup. Confirm the project folder still exists and that the Louis block is present in your PowerShell profile.
-- **`louis: command not found` (Linux):** Run `export PATH="$HOME/.local/bin:$PATH"` and add it to your shell profile if necessary.
+- **`louis: command not found` (Linux):** Open a new Bash terminal so the installer-added `~/.local/bin` PATH entry is loaded. If you use another shell, add `export PATH="$HOME/.local/bin:$PATH"` to that shell's startup file.
 - **Python version error:** Install Python 3.10 or newer, then rerun the setup script.
 - **Virtual environment or pip error:** On Debian/Kali, ensure `python3-venv` and `python3-pip` are installed.
 - **No model response:** Check that at least one provider key is configured in `.env`, that the key is valid, and that the selected model is available to your account.
