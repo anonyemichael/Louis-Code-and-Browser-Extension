@@ -111,7 +111,7 @@ def configure():
         if valid:
             values[env_name] = ",".join(valid)
             values.pop(legacy_name, None)
-            results.add_row(provider, "[green]Connected[/green]  " + "; ".join(statuses))
+            results.add_row(provider, "[green]Key accepted[/green]  " + "; ".join(statuses))
         else:
             results.add_row(provider, "[red]Not verified[/red]  " + "; ".join(statuses))
             console.print("[yellow]The previous saved value, if any, was left unchanged.[/yellow]")
@@ -163,7 +163,7 @@ def configure():
     )
     if has_provider:
         console.print(Panel("[bold green]Provider configuration saved.[/bold green]\n"
-                            "[dim]You can start Louis. Keys were not printed or logged.[/dim]",
+                            "[dim]You can start Louis. Keys were not printed or logged. This quick check verifies authentication, not model access or account credits.[/dim]",
                             border_style="green"))
     else:
         console.print(Panel("[yellow]No provider key configured yet.[/yellow]\n"
